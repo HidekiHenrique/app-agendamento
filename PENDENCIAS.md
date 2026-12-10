@@ -1,6 +1,6 @@
 # Pendências e histórico do projeto
 
-Última atualização: 10/12/2026. Branch de trabalho: `refactor/seguranca-e-ingles` (enviado ao GitHub; PR a abrir).
+Última atualização: 10/12/2026. Branch de trabalho: `refactor/seguranca-e-remapeamento` (renomeado de `refactor/seguranca-e-ingles`; o PR #1 foi fechado pelo GitHub na renomeação e falta abrir um novo).
 
 ---
 
@@ -8,8 +8,11 @@
 
 ### 1. Antes do deploy na Vercel (obrigatório)
 
-- [ ] **Adaptar o backend para serverless.** Hoje a API é um servidor NestJS que fica ligado (`app.listen`). Na Vercel ela precisa virar uma função: um ponto de entrada que reaproveita a instância do Nest entre requisições.
-- [ ] **Função do backend na região `gru1` (São Paulo)**, a mesma do banco. Na região padrão da Vercel (Washington), cada consulta volta a levar centenas de milissegundos.
+- [x] **Conta na Vercel criada** (10/12/2026).
+
+- [x] **Backend adaptado para serverless** (branch `feat/vercel-serverless`): `api/index.js` + `src/serverless.ts`, app reaproveitado entre requisições. Testado localmente simulando a função.
+- [x] **Função do backend na região `gru1` (São Paulo)**, no `backend/vercel.json`. Conferir no painel depois do primeiro deploy (Settings → Functions).
+- [ ] **Criar os dois projetos na Vercel** a partir do repositório: API com pasta raiz `backend`, site com pasta raiz `frontend`.
 - [ ] **Variáveis de ambiente no painel da Vercel** (nunca subir o `.env`):
   - `DATABASE_URL`: Transaction pooler (porta 6543) com `?pgbouncer=true&connection_limit=1`
   - `DIRECT_URL`: Session pooler (porta 5432)
@@ -22,8 +25,8 @@
 
 ### 2. Supabase
 
-- [ ] **Pausar ou apagar o projeto antigo** (Oregon, `us-west-2`). Não é mais usado.
-- [ ] **Backup do banco antigo:** está em `/tmp/claude-1000/s/462287738302/scratchpad/backup-supabase-2026-12-10.sql`, uma pasta temporária que some ao reiniciar o computador. Mover para um lugar seguro se quiser guardar; só tem dados de teste.
+- [x] **Projeto antigo apagado** (Oregon, `us-west-2`), em 10/12/2026.
+- [ ] **Backup do banco antigo:** agora é a única cópia daquele banco. Está em `/tmp/claude-1000/s/462287738302/scratchpad/backup-supabase-2026-12-10.sql`, uma pasta temporária que some ao reiniciar o computador. Só tem dados de teste; mover para um lugar seguro só se quiser guardar.
 - [ ] **Reavaliar desligar a Data API** (Project Settings → Data API). Ficou ligada por escolha, para manter o Table Editor funcionando. Está protegida por RLS e pelas permissões revogadas. Nunca usar nem expor a chave `service_role`.
 - [ ] **Plano gratuito pausa o projeto após ~1 semana sem uso.** Enquanto o app não estiver em uso diário, pode acontecer de novo (reativar pelo painel).
 
@@ -34,7 +37,7 @@
 - [ ] **Menos consultas por rota.** Agendar faz ~6 consultas em sequência; algumas podem ser combinadas. Ganho pequeno agora que o banco está em São Paulo.
 - [ ] **Token em cookie httpOnly** em vez de `localStorage`: mais protegido contra XSS, mas exige proteção CSRF.
 - [ ] **Reativar agendamento cancelado pela tela.** O backend permite (e checa conflito), mas a agenda da administradora não tem o botão.
-- [ ] **Histórico do git:** o ID do projeto Supabase antigo está no commit `c366638` (repositório público). Sem a senha não dá acesso a nada, e o projeto vai ser desativado; não é preciso reescrever o histórico.
+- [ ] **Histórico do git:** o ID do projeto Supabase antigo está no commit `c366638` (repositório público). O projeto foi apagado, então o ID não aponta para mais nada; não é preciso reescrever o histórico.
 
 ---
 
