@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CriarBloqueioDto } from './dto/criar-bloqueio.dto';
+import { limitesDoDia, paraDate } from '../common/horario-local';
 
 @Injectable()
 export class BloqueiosService {
@@ -13,8 +14,7 @@ export class BloqueiosService {
       });
     }
 
-    const inicioDia = new Date(`${data}T00:00:00`);
-    const fimDia = new Date(`${data}T23:59:59`);
+    const { inicio: inicioDia, fim: fimDia } = limitesDoDia(data);
 
     return this.prisma.bloqueioAgenda.findMany({
       where: {
@@ -26,8 +26,8 @@ export class BloqueiosService {
   }
 
   async criar(dados: CriarBloqueioDto) {
-    const inicio = new Date(dados.inicio);
-    const fim = new Date(dados.fim);
+    const inicio = paraDate(dados.inicio);
+    const fim = paraDate(dados.fim);
 
     if (fim <= inicio) {
       throw new BadRequestException('O horário final do bloqueio deve ser posterior ao horário inicial.');

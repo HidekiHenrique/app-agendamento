@@ -4,8 +4,18 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CriarAgendamentoDto } from './dto/criar-agendamento.dto';
 import { CriarAgendamentoClienteDto } from './dto/criar-agendamento-cliente.dto';
 import { AtualizarStatusDto } from './dto/atualizar-status.dto';
+import { instanteLocal, limitesDoDia, paraDate, partesLocais } from '../common/horario-local';
+import { diaFechado, EXPEDIENTE, motivoForaDoExpediente } from './expediente';
 
 type Agendamento = Prisma.AgendamentoGetPayload<{}>;
+type Tx = Prisma.TransactionClient;
+
+/**
+ * Chave do advisory lock do Postgres que serializa as reservas: só uma
+ * transação por vez faz "checa conflito + cria". Volume de um salão é baixo,
+ * então um lock global é simples e suficiente.
+ */
+const LOCK_AGENDA = 7_310_001;
 
 @Injectable()
 export class AgendamentosService {
@@ -15,11 +25,10 @@ export class AgendamentosService {
    * Lista agendamentos de um dia específico (Visão da Master)
    */
   async listarPorDia(data: string) {
-    const inicioDia = new Date(`${data}T00:00:00`);
-    const fimDia = new Date(`${data}T23:59:59`);
+    const { inicio, fim } = limitesDoDia(data);
 
     return this.prisma.agendamento.findMany({
-      where: { dataHora: { gte: inicioDia, lte: fimDia } },
+      where: { dataHora: { gte: inicio, lte: fim } },
       include: { cliente: true, servico: true },
       orderBy: { dataHora: 'asc' },
     });
@@ -37,7 +46,8 @@ export class AgendamentosService {
   }
 
   /**
-   * Criação de agendamento pela Master
+   * Criação de agendamento pela Master. Não aplica regra de expediente:
+   * a profissional pode encaixar fora do horário se quiser.
    */
   async criar(dados: CriarAgendamentoDto) {
     const servico = await this.prisma.servico.findUnique({
@@ -47,21 +57,22 @@ export class AgendamentosService {
       throw new NotFoundException('Serviço não encontrado.');
     }
 
-    const inicio = new Date(dados.dataHora);
+    const inicio = paraDate(dados.dataHora);
     const fim = new Date(inicio.getTime() + servico.duracaoMin * 60_000);
 
-    await this.garantirSemConflito(inicio, fim);
-
-    return this.prisma.agendamento.create({
-      data: {
-        clienteId: dados.clienteId,
-        servicoId: dados.servicoId,
-        dataHora: inicio,
-        observacoes: dados.observacoes,
-        precoCobrado: servico.preco,
-        duracaoMin: servico.duracaoMin,
-      },
-      include: { cliente: true, servico: true },
+    return this.comLockDaAgenda(async (tx) => {
+      await this.garantirSemConflito(tx, inicio, fim);
+      return tx.agendamento.create({
+        data: {
+          clienteId: dados.clienteId,
+          servicoId: dados.servicoId,
+          dataHora: inicio,
+          observacoes: dados.observacoes,
+          precoCobrado: servico.preco,
+          duracaoMin: servico.duracaoMin,
+        },
+        include: { cliente: true, servico: true },
+      });
     });
   }
 
@@ -76,25 +87,31 @@ export class AgendamentosService {
       throw new NotFoundException('Serviço não encontrado ou inativo.');
     }
 
-    const inicio = new Date(dados.dataHora);
+    const inicio = paraDate(dados.dataHora);
     if (inicio.getTime() < Date.now()) {
       throw new BadRequestException('Não é possível agendar em uma data ou horário que já passou.');
     }
 
+    const foraDoExpediente = motivoForaDoExpediente(inicio, servico.duracaoMin);
+    if (foraDoExpediente) {
+      throw new BadRequestException(foraDoExpediente);
+    }
+
     const fim = new Date(inicio.getTime() + servico.duracaoMin * 60_000);
 
-    await this.garantirSemConflito(inicio, fim);
-
-    return this.prisma.agendamento.create({
-      data: {
-        clienteId,
-        servicoId: dados.servicoId,
-        dataHora: inicio,
-        observacoes: dados.observacoes,
-        precoCobrado: servico.preco,
-        duracaoMin: servico.duracaoMin,
-      },
-      include: { cliente: true, servico: true },
+    return this.comLockDaAgenda(async (tx) => {
+      await this.garantirSemConflito(tx, inicio, fim);
+      return tx.agendamento.create({
+        data: {
+          clienteId,
+          servicoId: dados.servicoId,
+          dataHora: inicio,
+          observacoes: dados.observacoes,
+          precoCobrado: servico.preco,
+          duracaoMin: servico.duracaoMin,
+        },
+        include: { cliente: true, servico: true },
+      });
     });
   }
 
@@ -135,24 +152,51 @@ export class AgendamentosService {
       throw new NotFoundException(`Agendamento ${id} não encontrado.`);
     }
 
-    return this.prisma.agendamento.update({
-      where: { id },
-      data: { status: dados.status },
-      include: { cliente: true, servico: true },
+    const reativando = agendamento.status === 'cancelado' && dados.status !== 'cancelado';
+    if (!reativando) {
+      return this.prisma.agendamento.update({
+        where: { id },
+        data: { status: dados.status },
+        include: { cliente: true, servico: true },
+      });
+    }
+
+    // Enquanto estava cancelado, o horário pode ter sido ocupado por outra pessoa.
+    const inicio = agendamento.dataHora;
+    const fim = new Date(inicio.getTime() + agendamento.duracaoMin * 60_000);
+
+    return this.comLockDaAgenda(async (tx) => {
+      await this.garantirSemConflito(tx, inicio, fim, id);
+      return tx.agendamento.update({
+        where: { id },
+        data: { status: dados.status },
+        include: { cliente: true, servico: true },
+      });
     });
   }
 
   /**
-   * Calcula horários livres para atendimento (08:00 às 18:00, slots de 30min)
+   * Calcula horários livres para atendimento (expediente em ./expediente.ts,
+   * slots de 30min; o atendimento precisa terminar até o fechamento)
    */
   async obterHorariosDisponiveis(servicoId: number, data: string) {
+    const { inicio: inicioDia, fim: fimDia } = limitesDoDia(data);
+
     const servico = await this.prisma.servico.findUnique({ where: { id: servicoId } });
     if (!servico || !servico.ativo) {
       throw new NotFoundException('Serviço não encontrado ou inativo.');
     }
 
-    const inicioDia = new Date(`${data}T00:00:00`);
-    const fimDia = new Date(`${data}T23:59:59`);
+    const resposta = (horariosDisponiveis: string[]) => ({
+      data,
+      servicoId: servico.id,
+      duracaoMin: servico.duracaoMin,
+      horariosDisponiveis,
+    });
+
+    if (diaFechado(partesLocais(inicioDia).diaSemana)) {
+      return resposta([]);
+    }
 
     const [agendamentosDoDia, bloqueiosDoDia] = await Promise.all([
       this.prisma.agendamento.findMany({
@@ -172,52 +216,60 @@ export class AgendamentosService {
     const horariosDisponiveis: string[] = [];
     const agora = Date.now();
 
-    for (let hora = 8; hora < 18; hora++) {
-      for (const minuto of [0, 30]) {
-        const hh = String(hora).padStart(2, '0');
-        const mm = String(minuto).padStart(2, '0');
-        const slotInicio = new Date(`${data}T${hh}:${mm}:00`);
-        const slotFim = new Date(slotInicio.getTime() + servico.duracaoMin * 60_000);
+    for (
+      let minutos = EXPEDIENTE.aberturaMin;
+      minutos + servico.duracaoMin <= EXPEDIENTE.fechamentoMin;
+      minutos += EXPEDIENTE.intervaloMin
+    ) {
+      const slotInicio = instanteLocal(data, minutos);
+      const slotFim = new Date(slotInicio.getTime() + servico.duracaoMin * 60_000);
 
-        if (slotInicio.getTime() <= agora) {
-          continue;
-        }
-
-        const conflitaAgendamento = agendamentosDoDia.some((ag) => {
-          const agInicio = ag.dataHora;
-          const agFim = new Date(agInicio.getTime() + ag.duracaoMin * 60_000);
-          return slotInicio < agFim && slotFim > agInicio;
-        });
-
-        if (conflitaAgendamento) {
-          continue;
-        }
-
-        const conflitaBloqueio = bloqueiosDoDia.some((b) => {
-          return slotInicio < b.fim && slotFim > b.inicio;
-        });
-
-        if (conflitaBloqueio) {
-          continue;
-        }
-
-        horariosDisponiveis.push(`${hh}:${mm}`);
+      if (slotInicio.getTime() <= agora) {
+        continue;
       }
+
+      const conflitaAgendamento = agendamentosDoDia.some((ag) => {
+        const agInicio = ag.dataHora;
+        const agFim = new Date(agInicio.getTime() + ag.duracaoMin * 60_000);
+        return slotInicio < agFim && slotFim > agInicio;
+      });
+
+      if (conflitaAgendamento) {
+        continue;
+      }
+
+      const conflitaBloqueio = bloqueiosDoDia.some((b) => {
+        return slotInicio < b.fim && slotFim > b.inicio;
+      });
+
+      if (conflitaBloqueio) {
+        continue;
+      }
+
+      const hh = String(Math.floor(minutos / 60)).padStart(2, '0');
+      const mm = String(minutos % 60).padStart(2, '0');
+      horariosDisponiveis.push(`${hh}:${mm}`);
     }
 
-    return {
-      data,
-      servicoId: servico.id,
-      duracaoMin: servico.duracaoMin,
-      horariosDisponiveis,
-    };
+    return resposta(horariosDisponiveis);
+  }
+
+  /**
+   * Executa `fn` numa transação segurando o lock da agenda, para que duas
+   * reservas simultâneas não passem ambas pela checagem de conflito.
+   */
+  private comLockDaAgenda<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(`SELECT pg_advisory_xact_lock(${LOCK_AGENDA})`);
+      return fn(tx);
+    });
   }
 
   /**
    * Checa sobreposição com outros agendamentos e com bloqueios da master
    */
-  private async garantirSemConflito(inicio: Date, fim: Date) {
-    const bloqueios = await this.prisma.bloqueioAgenda.findMany({
+  private async garantirSemConflito(tx: Tx, inicio: Date, fim: Date, ignorarId?: number) {
+    const bloqueios = await tx.bloqueioAgenda.findMany({
       where: {
         inicio: { lt: fim },
         fim: { gt: inicio },
@@ -231,17 +283,18 @@ export class AgendamentosService {
       );
     }
 
-    const todasDoDia = await this.prisma.agendamento.findMany({
+    const candidatos = await tx.agendamento.findMany({
       where: {
         status: { not: 'cancelado' },
+        id: ignorarId ? { not: ignorarId } : undefined,
         dataHora: {
-          gte: new Date(inicio.getTime() - 4 * 60 * 60_000),
-          lte: fim,
+          gte: new Date(inicio.getTime() - 24 * 60 * 60_000),
+          lt: fim,
         },
       },
     });
 
-    const sobrepoe = todasDoDia.some((ag: Agendamento) => {
+    const sobrepoe = candidatos.some((ag: Agendamento) => {
       const agInicio = ag.dataHora;
       const agFim = new Date(agInicio.getTime() + ag.duracaoMin * 60_000);
       return inicio < agFim && fim > agInicio;

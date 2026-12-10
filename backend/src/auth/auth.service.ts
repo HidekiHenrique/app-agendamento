@@ -5,6 +5,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { LoginDto } from './dto/login.dto';
 import { CadastroClienteDto } from './dto/cadastro-cliente.dto';
 import { LoginClienteDto } from './dto/login-cliente.dto';
+import { env } from '../config/env';
 
 @Injectable()
 export class AuthService {
@@ -18,12 +19,8 @@ export class AuthService {
    * Credenciais no .env
    */
   async login(dados: LoginDto) {
-    const emailEsperado = process.env.MASTER_USER_EMAIL;
-    const hashEsperado = process.env.MASTER_USER_PASSWORD_HASH;
-
-    if (!emailEsperado || !hashEsperado) {
-      throw new UnauthorizedException('Usuário mestre não configurado no servidor.');
-    }
+    const emailEsperado = env.MASTER_USER_EMAIL;
+    const hashEsperado = env.MASTER_USER_PASSWORD_HASH;
 
     const emailBate = dados.email.toLowerCase().trim() === emailEsperado.toLowerCase().trim();
     const senhaBate = await bcrypt.compare(dados.senha, hashEsperado);

@@ -4,7 +4,7 @@ import type { Servico } from '../api/types';
 import logoSvg from '../assets/logo.svg';
 
 function hojeISO() {
-  return new Date().toLocaleDateString('en-CA');
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 }
 
 export function ClienteAgendamentoPage({ onAgendamentoSucesso }: { onAgendamentoSucesso: () => void }) {

@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsOptional } from 'class-validator';
+import { IsEmail, IsString, IsNotEmpty, IsOptional } from 'class-validator';
 
 export class CriarClienteDto {
   @IsString()
@@ -10,7 +10,7 @@ export class CriarClienteDto {
   telefone?: string;
 
   @IsOptional()
-  @IsString()
+  @IsEmail({}, { message: 'Informe um e-mail válido.' })
   email?: string;
 
   @IsOptional()

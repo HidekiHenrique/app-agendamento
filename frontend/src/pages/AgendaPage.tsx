@@ -3,11 +3,12 @@ import { agendamentosApi, bloqueiosApi, clientesApi, servicosApi } from '../api/
 import type { Agendamento, BloqueioAgenda, Cliente, Servico } from '../api/types';
 
 function hojeISO() {
-  return new Date().toLocaleDateString('en-CA');
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 }
 
 function formatarHora(dataHoraUTC: string) {
   return new Date(dataHoraUTC).toLocaleTimeString('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
     hour: '2-digit',
     minute: '2-digit',
   });

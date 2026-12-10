@@ -5,6 +5,7 @@ import type { Agendamento } from '../api/types';
 function formatarData(isoString: string) {
   const data = new Date(isoString);
   return data.toLocaleDateString('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
     weekday: 'short',
     day: '2-digit',
     month: '2-digit',
@@ -15,6 +16,7 @@ function formatarData(isoString: string) {
 function formatarHora(isoString: string) {
   const data = new Date(isoString);
   return data.toLocaleTimeString('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
     hour: '2-digit',
     minute: '2-digit',
   });

@@ -1,4 +1,6 @@
 import 'reflect-metadata';
+// Precisa ser o primeiro import do app: carrega e valida o .env.
+import { env } from './config/env';
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
@@ -6,9 +8,9 @@ import { AppModule } from './app.module';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  // CORS liberado pro React (rodando em outra porta, ex: localhost:5173)
-  // conseguir chamar essa API. Sem isso o navegador bloqueia a requisição.
-  app.enableCors();
+  // CORS: só o endereço do frontend (CORS_ORIGINS no .env) pode chamar a
+  // API pelo navegador. Sem isso, qualquer site poderia usá-la.
+  app.enableCors({ origin: env.CORS_ORIGINS });
 
   app.useGlobalPipes(
     new ValidationPipe({
@@ -18,7 +20,7 @@ async function bootstrap() {
     }),
   );
 
-  await app.listen(3000);
-  console.log('API rodando em http://localhost:3000');
+  await app.listen(env.PORT);
+  console.log(`API rodando em http://localhost:${env.PORT}`);
 }
 bootstrap();
