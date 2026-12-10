@@ -1,3 +1,5 @@
+import { clearSession, getToken } from './session';
+
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 /**
@@ -8,7 +10,7 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
  * tratamento de erro em cada chamada, centraliza aqui uma vez só.
  */
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = localStorage.getItem('token');
+  const token = getToken();
 
   const response = await fetch(`${API_URL}${path}`, {
     ...options,
@@ -19,25 +21,21 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     },
   });
 
-  if (response.status === 401) {
-    // Token expirou ou é inválido - desloga e manda de volta pro login.
-    localStorage.removeItem('token');
-    localStorage.removeItem('usuario');
-    if (window.location.pathname !== '/') {
-      window.location.href = '/';
-    } else {
-      window.location.reload();
-    }
+  const data = await response.json().catch(() => null);
+
+  // 401 com token salvo = sessão expirada: desloga e volta pro login.
+  // Sem token (ex: senha errada no login), é só um erro normal.
+  if (response.status === 401 && token) {
+    clearSession();
+    window.location.replace('/');
     throw new Error('Sessão expirada.');
   }
 
-  const data = await response.json().catch(() => null);
-
   if (!response.ok) {
-    const mensagem = Array.isArray(data?.message)
+    const message = Array.isArray(data?.message)
       ? data.message.join(', ')
       : data?.message || 'Erro inesperado.';
-    throw new Error(mensagem);
+    throw new Error(message);
   }
 
   return data as T;

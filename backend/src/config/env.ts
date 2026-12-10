@@ -6,29 +6,30 @@ import { resolve } from 'node:path';
  * Antes, o .env só era lido porque o Prisma Client o carregava como efeito
  * colateral; se a ordem mudasse, JWT_SECRET ficava undefined sem aviso.
  *
- * Variáveis já definidas no ambiente (ex: Docker) têm prioridade sobre o arquivo.
+ * Variáveis já definidas no ambiente (ex: painel da Vercel) têm prioridade
+ * sobre o arquivo.
  */
-const arquivo = resolve(__dirname, '..', '..', '.env');
-if (existsSync(arquivo)) {
-  process.loadEnvFile(arquivo);
+const envFile = resolve(__dirname, '..', '..', '.env');
+if (existsSync(envFile)) {
+  process.loadEnvFile(envFile);
 }
 
-function obrigatoria(nome: string): string {
-  const valor = process.env[nome]?.trim();
-  if (!valor) {
-    throw new Error(`Variável de ambiente ${nome} não definida (veja backend/.env.example).`);
+function required(name: string): string {
+  const value = process.env[name]?.trim();
+  if (!value) {
+    throw new Error(`Variável de ambiente ${name} não definida (veja backend/.env.example).`);
   }
-  return valor;
+  return value;
 }
 
 export const env = {
-  JWT_SECRET: obrigatoria('JWT_SECRET'),
-  MASTER_USER_EMAIL: obrigatoria('MASTER_USER_EMAIL'),
-  MASTER_USER_PASSWORD_HASH: obrigatoria('MASTER_USER_PASSWORD_HASH'),
+  JWT_SECRET: required('JWT_SECRET'),
+  ADMIN_EMAIL: required('ADMIN_EMAIL').toLowerCase(),
+  ADMIN_PASSWORD_HASH: required('ADMIN_PASSWORD_HASH'),
   /** Origens liberadas no CORS, separadas por vírgula. */
   CORS_ORIGINS: (process.env.CORS_ORIGINS || 'http://localhost:5173')
     .split(',')
-    .map((o) => o.trim())
+    .map((origin) => origin.trim())
     .filter(Boolean),
   PORT: Number(process.env.PORT) || 3000,
 };

@@ -11,7 +11,7 @@ import { env } from '../config/env';
     PassportModule,
     JwtModule.register({
       secret: env.JWT_SECRET,
-      signOptions: { expiresIn: '30d' }, // token dura 30 dias - app pessoal, não precisa expirar rápido
+      signOptions: { expiresIn: '7d' },
     }),
   ],
   controllers: [AuthController],

@@ -11,13 +11,21 @@ Achados de uma revisão geral do código (backend NestJS + frontend React). Orde
 - [x] **6. Data não validada.** `?data=` vazio/mal formatado em `/agendamentos` e `/agendamentos/horarios-disponiveis` gera Invalid Date e erro 500 em vez de 400.
 - [x] **7. `JWT_SECRET` depende de efeito colateral.** Não há `dotenv`/`ConfigModule`; o `.env` só é carregado porque o Prisma Client o lê ao ser importado, antes do `AuthModule` ler `process.env.JWT_SECRET`.
 - [ ] **8. Menores:**
-  - [ ] Sem limite de tentativas (rate limit) nos logins.
+  - [x] Sem limite de tentativas (rate limit) nos logins.
   - [x] CORS liberado para qualquer origem (`main.ts`).
   - [ ] Preços em `Float` — melhor `Decimal` para dinheiro.
   - [x] `CriarClienteDto.email` sem `@IsEmail`.
   - [x] `backend/.env.example` expõe o ID real do projeto Supabase. *(removido do arquivo em 10/12, mas continua no histórico do git — commit `c366638`)*
-  - [ ] `backend/README.md` desatualizado (diz que não há autenticação; cita migration `init`, mas a primeira é `add_snapshot_preco_duracao`).
+  - [x] `backend/README.md` desatualizado (diz que não há autenticação; cita migration `init`, mas a primeira é `add_snapshot_preco_duracao`).
   - [ ] Nenhum teste automatizado.
-- [ ] **9. Hash de senha vazando na API** *(achado em 10/12)*. Respostas que fazem `include: { cliente: true }` (criar agendamento, agenda do dia, etc.) devolvem o `senhaHash` do cliente, inclusive para a própria cliente no navegador. Correção: usar `select` sem `senhaHash` nesses includes.
+- [x] **9. Hash de senha vazando na API** *(achado em 10/12)*. Respostas que fazem `include: { cliente: true }` (criar agendamento, agenda do dia, etc.) devolvem o `senhaHash` do cliente, inclusive para a própria cliente no navegador. Correção: usar `select` sem `senhaHash` nesses includes.
+- [x] **10. Login com escolha de perfil** *(10/12)*. Agora o login é único; a administradora é identificada pelo e-mail.
+- [x] **11. Endurecimento de segurança** *(10/12)*: helmet, tamanho máximo nos campos, senha mínima de 8, token de 7 dias, mesma mensagem para e-mail inexistente e senha errada, token sem papel válido recusado.
+- [x] **12. Código em inglês e redundâncias** *(10/12)*. Nomes de funções, variáveis, arquivos, rotas e campos da API em inglês; tabelas do banco mantidas via `@map`.
+- [ ] **13. Antes do deploy na Vercel:**
+  - [ ] Limpar dados de teste do Supabase (nomes com `[TESTE]`, e-mails `@teste.invalid`).
+  - [ ] Adaptar o backend para rodar como função serverless e configurar as variáveis no painel.
+  - [ ] Considerar mover o projeto Supabase de `us-west-2` para `sa-east-1` (São Paulo): cada consulta leva ~200 ms hoje.
+  - [ ] O limite de tentativas fica em memória: em serverless cada instância conta separado (proteção parcial).
 
 Prioridade sugerida: itens 1 e 2 antes de publicar o app.

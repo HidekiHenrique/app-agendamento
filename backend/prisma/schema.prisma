@@ -1,6 +1,10 @@
 // Schema do Prisma - isso substitui os CREATE TABLE que você escreveria
 // direto no MySQL/phpMyAdmin. O Prisma lê esse arquivo e sabe gerar
 // código TypeScript já tipado pra cada tabela.
+//
+// Os nomes no código são em inglês, mas as tabelas e colunas no banco
+// continuam com os nomes originais em português: @@map / @map fazem a
+// tradução. Assim não foi preciso nenhuma migration para renomear.
 
 generator client {
   provider = "prisma-client-js"
@@ -15,54 +19,64 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
-model Cliente {
+model Client {
   id           Int           @id @default(autoincrement())
-  nome         String
+  name         String        @map("nome")
   email        String?       @unique
-  senhaHash    String?
-  telefone     String?
-  observacoes  String?
-  criadoEm     DateTime      @default(now())
-  agendamentos Agendamento[]
+  passwordHash String?       @map("senhaHash")
+  phone        String?       @map("telefone")
+  notes        String?       @map("observacoes")
+  createdAt    DateTime      @default(now()) @map("criadoEm")
+  appointments Appointment[]
+
+  @@map("Cliente")
 }
 
-model Servico {
+model Treatment {
   id           Int           @id @default(autoincrement())
-  nome         String        // ex: "Depilação perna completa", "Massagem relaxante"
-  duracaoMin   Int           // duração em minutos, usada pra calcular horaFim automaticamente
-  preco        Float
-  ativo        Boolean       @default(true)
-  agendamentos Agendamento[]
+  name         String        @map("nome") // ex: "Depilação perna completa", "Massagem relaxante"
+  durationMin  Int           @map("duracaoMin") // duração em minutos, usada pra calcular o fim do atendimento
+  price        Float         @map("preco")
+  active       Boolean       @default(true) @map("ativo")
+  appointments Appointment[]
+
+  @@map("Servico")
 }
 
-enum StatusAgendamento {
-  agendado
-  concluido
-  cancelado
+enum AppointmentStatus {
+  scheduled @map("agendado")
+  completed @map("concluido")
+  canceled  @map("cancelado")
+
+  @@map("StatusAgendamento")
 }
 
-model Agendamento {
-  id             Int               @id @default(autoincrement())
-  cliente        Cliente           @relation(fields: [clienteId], references: [id])
-  clienteId      Int
-  servico        Servico           @relation(fields: [servicoId], references: [id])
-  servicoId      Int
-  dataHora       DateTime          // início do atendimento
+model Appointment {
+  id           Int               @id @default(autoincrement())
+  client       Client            @relation(fields: [clientId], references: [id])
+  clientId     Int               @map("clienteId")
+  treatment    Treatment         @relation(fields: [treatmentId], references: [id])
+  treatmentId  Int               @map("servicoId")
+  startsAt     DateTime          @map("dataHora") // início do atendimento
   // "Snapshot" do preço e duração no momento da criação. Guardamos aqui
-  // (em vez de só olhar pra Servico) porque o preço do serviço pode mudar
+  // (em vez de só olhar pra Treatment) porque o preço do serviço pode mudar
   // depois - um agendamento já concluído/pago não pode "mudar de valor"
-  // retroativamente só porque o preço da tabela Servico foi atualizado.
-  precoCobrado   Float
-  duracaoMin     Int
-  status         StatusAgendamento @default(agendado)
-  observacoes    String?
-  criadoEm       DateTime          @default(now())
+  // retroativamente só porque o preço da tabela de serviços foi atualizado.
+  chargedPrice Float             @map("precoCobrado")
+  durationMin  Int               @map("duracaoMin")
+  status       AppointmentStatus @default(scheduled)
+  notes        String?           @map("observacoes")
+  createdAt    DateTime          @default(now()) @map("criadoEm")
+
+  @@map("Agendamento")
 }
 
-model BloqueioAgenda {
-  id       Int      @id @default(autoincrement())
-  inicio   DateTime
-  fim      DateTime
-  motivo   String?
-  criadoEm DateTime @default(now())
+model TimeBlock {
+  id        Int      @id @default(autoincrement())
+  startsAt  DateTime @map("inicio")
+  endsAt    DateTime @map("fim")
+  reason    String?  @map("motivo")
+  createdAt DateTime @default(now()) @map("criadoEm")
+
+  @@map("BloqueioAgenda")
 }

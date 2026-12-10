@@ -1,130 +1,136 @@
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { LoginPage } from './pages/LoginPage';
-import { CadastroClientePage } from './pages/CadastroClientePage';
-import { AgendaPage } from './pages/AgendaPage';
-import { ServicosPage } from './pages/ServicosPage';
-import { ClientesPage } from './pages/ClientesPage';
-import { ClienteAgendamentoPage } from './pages/ClienteAgendamentoPage';
-import { MeusAgendamentosPage } from './pages/MeusAgendamentosPage';
+import { SignupPage } from './pages/SignupPage';
+import { SchedulePage } from './pages/SchedulePage';
+import { TreatmentsPage } from './pages/TreatmentsPage';
+import { ClientsPage } from './pages/ClientsPage';
+import { BookAppointmentPage } from './pages/BookAppointmentPage';
+import { MyAppointmentsPage } from './pages/MyAppointmentsPage';
 import { BrandHeader } from './components/BrandHeader';
 
-type AbaMaster = 'agenda' | 'servicos' | 'clientes';
-type AbaCliente = 'agendar' | 'meus-agendamentos';
+type AdminTab = 'schedule' | 'treatments' | 'clients';
+type ClientTab = 'book' | 'my-appointments';
 
-function AppMaster() {
-  const [aba, setAba] = useState<AbaMaster>('agenda');
-  const { logout, usuario } = useAuth();
+/** Layout comum: barra superior, abas e conteúdo. */
+function AppShell<Tab extends string>({
+  subtitle,
+  greeting,
+  tabs,
+  activeTab,
+  onTabChange,
+  children,
+}: {
+  subtitle: string;
+  greeting: ReactNode;
+  tabs: { id: Tab; label: string }[];
+  activeTab: Tab;
+  onTabChange: (tab: Tab) => void;
+  children: ReactNode;
+}) {
+  const { logout } = useAuth();
 
   return (
-    <div style={estilos.appLayout}>
-      <header style={estilos.topBar}>
-        <BrandHeader compact subtitle="Painel da Administradora" />
-        <div style={estilos.topBarRight}>
-          <span style={estilos.userEmail}>{usuario?.email}</span>
-          <button onClick={logout} className="btn btn-secondary" style={estilos.botaoSair}>
+    <div style={styles.appLayout}>
+      <header style={styles.topBar}>
+        <BrandHeader compact subtitle={subtitle} />
+        <div style={styles.topBarRight}>
+          {greeting}
+          <button onClick={logout} className="btn btn-secondary" style={styles.logoutButton}>
             Sair
           </button>
         </div>
       </header>
 
-      <nav style={estilos.nav}>
-        <button
-          onClick={() => setAba('agenda')}
-          style={estilos.navPill(aba === 'agenda')}
-        >
-          Agenda Geral
-        </button>
-        <button
-          onClick={() => setAba('servicos')}
-          style={estilos.navPill(aba === 'servicos')}
-        >
-          Serviços
-        </button>
-        <button
-          onClick={() => setAba('clientes')}
-          style={estilos.navPill(aba === 'clientes')}
-        >
-          Clientes
-        </button>
+      <nav style={styles.nav}>
+        {tabs.map((tab) => (
+          <button key={tab.id} onClick={() => onTabChange(tab.id)} style={styles.navPill(activeTab === tab.id)}>
+            {tab.label}
+          </button>
+        ))}
       </nav>
 
-      <main className="container">
-        {aba === 'agenda' && <AgendaPage />}
-        {aba === 'servicos' && <ServicosPage />}
-        {aba === 'clientes' && <ClientesPage />}
-      </main>
+      <main className="container">{children}</main>
     </div>
   );
 }
 
-function AppCliente() {
-  const [aba, setAba] = useState<AbaCliente>('agendar');
-  const { logout, usuario } = useAuth();
+function AdminApp() {
+  const [tab, setTab] = useState<AdminTab>('schedule');
+  const { user } = useAuth();
 
   return (
-    <div style={estilos.appLayout}>
-      <header style={estilos.topBar}>
-        <BrandHeader compact subtitle="Estética & Bem-Estar" />
-        <div style={estilos.topBarRight}>
-          <span style={estilos.userName}>
-            Olá, <strong>{usuario?.nome?.split(' ')[0] || 'Cliente'}</strong>
-          </span>
-          <button onClick={logout} className="btn btn-secondary" style={estilos.botaoSair}>
-            Sair
-          </button>
-        </div>
-      </header>
-
-      <nav style={estilos.nav}>
-        <button
-          onClick={() => setAba('agendar')}
-          style={estilos.navPill(aba === 'agendar')}
-        >
-          Agendar Horário
-        </button>
-        <button
-          onClick={() => setAba('meus-agendamentos')}
-          style={estilos.navPill(aba === 'meus-agendamentos')}
-        >
-          Meus Agendamentos
-        </button>
-      </nav>
-
-      <main className="container">
-        {aba === 'agendar' ? (
-          <ClienteAgendamentoPage onAgendamentoSucesso={() => setAba('meus-agendamentos')} />
-        ) : (
-          <MeusAgendamentosPage onNovoAgendamento={() => setAba('agendar')} />
-        )}
-      </main>
-    </div>
+    <AppShell
+      subtitle="Painel da Administradora"
+      greeting={<span style={styles.userEmail}>{user?.email}</span>}
+      tabs={[
+        { id: 'schedule', label: 'Agenda Geral' },
+        { id: 'treatments', label: 'Serviços' },
+        { id: 'clients', label: 'Clientes' },
+      ]}
+      activeTab={tab}
+      onTabChange={setTab}
+    >
+      {tab === 'schedule' && <SchedulePage />}
+      {tab === 'treatments' && <TreatmentsPage />}
+      {tab === 'clients' && <ClientsPage />}
+    </AppShell>
   );
 }
 
-function Conteudo() {
-  const { logado, role } = useAuth();
-  const [telaAuth, setTelaAuth] = useState<'login' | 'cadastro'>('login');
+function ClientApp() {
+  const [tab, setTab] = useState<ClientTab>('book');
+  const { user } = useAuth();
 
-  if (!logado) {
-    if (telaAuth === 'cadastro') {
-      return <CadastroClientePage onIrParaLogin={() => setTelaAuth('login')} />;
-    }
-    return <LoginPage onIrParaCadastro={() => setTelaAuth('cadastro')} />;
+  return (
+    <AppShell
+      subtitle="Estética & Bem-Estar"
+      greeting={
+        <span style={styles.userName}>
+          Olá, <strong>{user?.name?.split(' ')[0] || 'Cliente'}</strong>
+        </span>
+      }
+      tabs={[
+        { id: 'book', label: 'Agendar Horário' },
+        { id: 'my-appointments', label: 'Meus Agendamentos' },
+      ]}
+      activeTab={tab}
+      onTabChange={setTab}
+    >
+      {tab === 'book' ? (
+        <BookAppointmentPage onBooked={() => setTab('my-appointments')} />
+      ) : (
+        <MyAppointmentsPage onNewAppointment={() => setTab('book')} />
+      )}
+    </AppShell>
+  );
+}
+
+function Content() {
+  const { loggedIn, role } = useAuth();
+  const [authScreen, setAuthScreen] = useState<'login' | 'signup'>('login');
+
+  if (!loggedIn) {
+    return authScreen === 'signup' ? (
+      <SignupPage onGoToLogin={() => setAuthScreen('login')} />
+    ) : (
+      <LoginPage onGoToSignup={() => setAuthScreen('signup')} />
+    );
   }
 
-  return role === 'master' ? <AppMaster /> : <AppCliente />;
+  return role === 'admin' ? <AdminApp /> : <ClientApp />;
 }
 
 function App() {
   return (
     <AuthProvider>
-      <Conteudo />
+      <Content />
     </AuthProvider>
   );
 }
 
-const estilos = {
+const styles = {
   appLayout: {
     minHeight: '100vh',
     display: 'flex',
@@ -160,7 +166,7 @@ const estilos = {
       display: 'inline',
     },
   },
-  botaoSair: {
+  logoutButton: {
     padding: '0.4rem 0.8rem',
     fontSize: '0.8rem',
   },
@@ -172,17 +178,17 @@ const estilos = {
     borderBottom: '1px solid var(--color-border-subtle)',
     background: '#FFFFFF',
   },
-  navPill: (ativo: boolean) => ({
+  navPill: (active: boolean) => ({
     border: 'none',
-    background: ativo ? 'var(--color-primary)' : 'var(--color-surface)',
-    color: ativo ? '#FFFFFF' : 'var(--color-text-secondary)',
+    background: active ? 'var(--color-primary)' : 'var(--color-surface)',
+    color: active ? '#FFFFFF' : 'var(--color-text-secondary)',
     padding: '0.55rem 1.15rem',
     borderRadius: 'var(--radius-full)',
     cursor: 'pointer',
     fontSize: '0.85rem',
-    fontWeight: ativo ? 600 : 500,
+    fontWeight: active ? 600 : 500,
     transition: 'var(--transition)',
-    boxShadow: ativo ? 'var(--shadow-primary)' : 'none',
+    boxShadow: active ? 'var(--shadow-primary)' : 'none',
     fontFamily: 'var(--font-family)',
   }),
 };

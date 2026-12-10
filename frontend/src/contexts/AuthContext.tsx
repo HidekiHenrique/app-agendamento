@@ -1,75 +1,54 @@
 import { createContext, useContext, useState } from 'react';
 import type { ReactNode } from 'react';
 import { authApi } from '../api/resources';
-import type { UserRole, Usuario } from '../api/types';
+import { clearSession, getToken, loadSavedUser, saveSession } from '../api/session';
+import type { Role, Session, User } from '../api/types';
+
+type SignupData = Parameters<typeof authApi.signup>[0];
 
 interface AuthContextType {
-  logado: boolean;
-  usuario: Usuario | null;
-  role: UserRole | null;
-  loginMaster: (email: string, senha: string) => Promise<void>;
-  loginCliente: (email: string, senha: string) => Promise<void>;
-  cadastrarCliente: (dados: { nome: string; email: string; senha: string; telefone?: string }) => Promise<void>;
+  loggedIn: boolean;
+  user: User | null;
+  role: Role | null;
+  login: (email: string, password: string) => Promise<void>;
+  signup: (data: SignupData) => Promise<void>;
   logout: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
-function carregarUsuarioSalvo(): Usuario | null {
-  const salvo = localStorage.getItem('usuario');
-  if (!salvo) return null;
-  try {
-    return JSON.parse(salvo);
-  } catch {
-    return null;
-  }
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem('token'));
-  const [usuario, setUsuario] = useState<Usuario | null>(() => carregarUsuarioSalvo());
+  const [token, setToken] = useState<string | null>(getToken);
+  const [user, setUser] = useState<User | null>(loadSavedUser);
 
-  function salvarSessao(novoToken: string, novoUsuario: Usuario) {
-    localStorage.setItem('token', novoToken);
-    localStorage.setItem('usuario', JSON.stringify(novoUsuario));
-    setToken(novoToken);
-    setUsuario(novoUsuario);
+  function startSession({ accessToken, user: newUser }: Session) {
+    saveSession(accessToken, newUser);
+    setToken(accessToken);
+    setUser(newUser);
   }
 
-  async function loginMaster(email: string, senha: string) {
-    const res = await authApi.loginMaster(email, senha);
-    salvarSessao(res.access_token, res.user);
+  async function login(email: string, password: string) {
+    startSession(await authApi.login(email, password));
   }
 
-  async function loginCliente(email: string, senha: string) {
-    const res = await authApi.loginCliente(email, senha);
-    salvarSessao(res.access_token, res.user);
-  }
-
-  async function cadastrarCliente(dados: { nome: string; email: string; senha: string; telefone?: string }) {
-    const res = await authApi.cadastrarCliente(dados);
-    salvarSessao(res.access_token, res.user);
+  async function signup(data: SignupData) {
+    startSession(await authApi.signup(data));
   }
 
   function logout() {
-    localStorage.removeItem('token');
-    localStorage.removeItem('usuario');
+    clearSession();
     setToken(null);
-    setUsuario(null);
+    setUser(null);
   }
-
-  const logado = Boolean(token && usuario);
-  const role = usuario?.role || null;
 
   return (
     <AuthContext.Provider
       value={{
-        logado,
-        usuario,
-        role,
-        loginMaster,
-        loginCliente,
-        cadastrarCliente,
+        loggedIn: Boolean(token && user),
+        user,
+        role: user?.role ?? null,
+        login,
+        signup,
         logout,
       }}
     >

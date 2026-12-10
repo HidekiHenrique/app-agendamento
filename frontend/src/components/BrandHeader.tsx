@@ -8,29 +8,29 @@ interface BrandHeaderProps {
 export function BrandHeader({ compact = false, subtitle }: BrandHeaderProps) {
   if (compact) {
     return (
-      <div style={estilos.compactWrapper}>
-        <img src={logoSvg} alt="Logo Espaço Selma Sanches" style={estilos.compactLogo} />
+      <div style={styles.compactWrapper}>
+        <img src={logoSvg} alt="Logo Espaço Selma Sanches" style={styles.compactLogo} />
         <div>
-          <span style={estilos.compactTitle}>Espaço Selma Sanches</span>
-          {subtitle && <span style={estilos.compactSubtitle}>{subtitle}</span>}
+          <span style={styles.compactTitle}>Espaço Selma Sanches</span>
+          {subtitle && <span style={styles.compactSubtitle}>{subtitle}</span>}
         </div>
       </div>
     );
   }
 
   return (
-    <div style={estilos.fullWrapper}>
-      <div style={estilos.logoCircle}>
-        <img src={logoSvg} alt="Logo Espaço Selma Sanches" style={estilos.fullLogo} />
+    <div style={styles.fullWrapper}>
+      <div style={styles.logoCircle}>
+        <img src={logoSvg} alt="Logo Espaço Selma Sanches" style={styles.fullLogo} />
       </div>
-      <h1 style={estilos.fullTitle}>Espaço Selma Sanches</h1>
-      <div style={estilos.decorativeLine} />
-      <p style={estilos.fullSubtitle}>{subtitle || 'Estética & Bem-Estar'}</p>
+      <h1 style={styles.fullTitle}>Espaço Selma Sanches</h1>
+      <div style={styles.decorativeLine} />
+      <p style={styles.fullSubtitle}>{subtitle || 'Estética & Bem-Estar'}</p>
     </div>
   );
 }
 
-const estilos = {
+const styles = {
   compactWrapper: {
     display: 'flex',
     alignItems: 'center',

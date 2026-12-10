@@ -1,7 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { env } from '../config/env';
+import { AuthUser } from './auth-user';
+import { ROLES } from './roles.decorator';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -14,13 +16,17 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   // O retorno daqui vira "request.user" em qualquer rota protegida.
-  async validate(payload: { sub: string | number; role?: string; email?: string; clienteId?: number; nome?: string }) {
+  // Token sem papel válido (ex: emitido antes da troca master -> admin) é recusado.
+  validate(payload: Partial<AuthUser>): AuthUser {
+    if (!payload.role || !ROLES.includes(payload.role) || !payload.sub || !payload.email) {
+      throw new UnauthorizedException('Token inválido.');
+    }
     return {
       sub: payload.sub,
-      role: payload.role || 'master',
-      email: payload.email || String(payload.sub),
-      clienteId: payload.clienteId,
-      nome: payload.nome,
+      role: payload.role,
+      email: payload.email,
+      clientId: payload.clientId,
+      name: payload.name,
     };
   }
 }

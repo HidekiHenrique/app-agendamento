@@ -1,55 +1,60 @@
-export type UserRole = 'master' | 'cliente';
+export type Role = 'admin' | 'client';
 
-export interface Usuario {
+export interface User {
   id?: number;
-  nome?: string;
+  name?: string;
   email: string;
-  role: UserRole;
+  role: Role;
 }
 
-export interface Cliente {
+export interface Session {
+  accessToken: string;
+  user: User;
+}
+
+export interface Client {
   id: number;
-  nome: string;
+  name: string;
   email?: string | null;
-  telefone: string | null;
-  observacoes: string | null;
-  possuiLogin?: boolean;
+  phone: string | null;
+  notes: string | null;
+  hasLogin?: boolean;
 }
 
-export interface Servico {
+export interface Treatment {
   id: number;
-  nome: string;
-  duracaoMin: number;
-  preco: number;
-  ativo: boolean;
+  name: string;
+  durationMin: number;
+  price: number;
+  active: boolean;
 }
 
-export type StatusAgendamento = 'agendado' | 'concluido' | 'cancelado';
+export type AppointmentStatus = 'scheduled' | 'completed' | 'canceled';
 
-export interface Agendamento {
+export interface Appointment {
   id: number;
-  clienteId: number;
-  servicoId: number;
-  dataHora: string; // ISO string em UTC, como vem do backend
-  precoCobrado: number; // preço no momento em que foi agendado
-  duracaoMin: number; // duração no momento em que foi agendado
-  status: StatusAgendamento;
-  observacoes: string | null;
-  cliente?: Cliente;
-  servico: Servico;
+  clientId: number;
+  treatmentId: number;
+  startsAt: string; // ISO string em UTC, como vem do backend
+  chargedPrice: number; // preço no momento em que foi agendado
+  durationMin: number; // duração no momento em que foi agendado
+  status: AppointmentStatus;
+  notes: string | null;
+  client?: Client;
+  treatment: Treatment;
 }
 
-export interface BloqueioAgenda {
+export interface TimeBlock {
   id: number;
-  inicio: string;
-  fim: string;
-  motivo: string | null;
-  criadoEm: string;
+  startsAt: string;
+  endsAt: string;
+  reason: string | null;
+  createdAt: string;
 }
 
-export interface HorariosDisponiveis {
-  data: string;
-  servicoId: number;
-  duracaoMin: number;
-  horariosDisponiveis: string[];
+export interface AvailableSlots {
+  date: string;
+  treatmentId: number;
+  durationMin: number;
+  slots: string[];
 }
