@@ -26,7 +26,10 @@ Achados de uma revisão geral do código (backend NestJS + frontend React). Orde
 - [ ] **13. Antes do deploy na Vercel:**
   - [ ] Limpar dados de teste do Supabase (nomes com `[TESTE]`, e-mails `@teste.invalid`).
   - [ ] Adaptar o backend para rodar como função serverless e configurar as variáveis no painel.
-  - [ ] Considerar mover o projeto Supabase de `us-west-2` para `sa-east-1` (São Paulo): cada consulta leva ~200 ms hoje.
+  - [x] Mover o Supabase para `sa-east-1` (São Paulo) *(10/12: projeto novo; consultas caíram de ~1,3 s para ~80 ms)*.
+  - [ ] Pausar/apagar o projeto Supabase antigo (Oregon, `us-west-2`).
+  - [ ] Gerar um `JWT_SECRET` novo só para produção (não reaproveitar o do `.env` local).
+  - [ ] Função do backend na Vercel na região `gru1` (São Paulo), junto do banco.
   - [ ] O limite de tentativas fica em memória: em serverless cada instância conta separado (proteção parcial).
 
 Prioridade sugerida: itens 1 e 2 antes de publicar o app.
