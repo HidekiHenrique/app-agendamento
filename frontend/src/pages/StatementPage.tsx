@@ -106,7 +106,7 @@ export function StatementPage() {
             </div>
           </div>
         ) : (
-          <div style={{ ...styles.filterRow, alignItems: 'center' }}>
+          <div style={{ ...styles.filterRow, alignItems: 'center', justifyContent: 'center' }}>
             <button type="button" onClick={() => step(-1)} className="btn btn-secondary" style={styles.arrowButton} aria-label="Anterior">
               ‹
             </button>
@@ -215,6 +215,7 @@ function Row({ label, count, total }: { label: string; count: number; total: str
 
 const styles = {
   topHeader: {
+    textAlign: 'center' as const,
     marginBottom: '1rem',
     borderBottom: '1px solid var(--color-border-subtle)',
     paddingBottom: '0.75rem',
@@ -224,7 +225,10 @@ const styles = {
     padding: '1rem 1.25rem',
   },
   modeToggle: {
-    display: 'inline-flex',
+    display: 'flex',
+    width: 'fit-content',
+    margin: '0 auto',
+    justifyContent: 'center',
     flexWrap: 'wrap' as const,
     padding: '3px',
     marginBottom: '0.85rem',
@@ -256,6 +260,7 @@ const styles = {
   },
   periodLabel: {
     margin: '0.75rem 0 0',
+    textAlign: 'center' as const,
     fontSize: '0.85rem',
     color: 'var(--color-text-secondary)',
   },

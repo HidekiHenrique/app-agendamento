@@ -177,6 +177,7 @@ export function HistoryPage() {
 
 const styles = {
   topHeader: {
+    textAlign: 'center' as const,
     marginBottom: '1rem',
     borderBottom: '1px solid var(--color-border-subtle)',
     paddingBottom: '0.75rem',
