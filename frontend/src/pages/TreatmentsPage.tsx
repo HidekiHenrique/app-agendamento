@@ -273,12 +273,12 @@ function TreatmentItem({ treatment, onUpdated }: { treatment: Treatment; onUpdat
 const styles = {
   topHeader: {
     display: 'flex',
-    justifyContent: 'space-between',
+    flexDirection: 'column' as const,
     alignItems: 'center',
+    textAlign: 'center' as const,
     marginBottom: '1.5rem',
     borderBottom: '1px solid var(--color-border-subtle)',
     paddingBottom: '0.75rem',
-    flexWrap: 'wrap' as const,
     gap: '0.75rem',
   },
   formBox: {

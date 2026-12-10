@@ -172,7 +172,7 @@ function DaySchedule({ date }: { date: string }) {
           className="btn btn-primary"
           style={{ fontSize: '0.85rem', padding: '0.5rem 0.9rem' }}
         >
-          {showAppointmentForm ? 'Fechar Formulário' : '+ Agendar Atendimento'}
+          {showAppointmentForm ? 'Fechar Formulário' : '+ Agendar'}
         </button>
         <button
           onClick={() => setShowBlockForm((v) => !v)}
@@ -471,10 +471,10 @@ function NewAppointmentForm({
 const styles = {
   topHeader: {
     display: 'flex',
-    justifyContent: 'space-between',
+    flexDirection: 'column' as const,
     alignItems: 'center',
+    textAlign: 'center' as const,
     marginBottom: '1rem',
-    flexWrap: 'wrap' as const,
     gap: '0.75rem',
   },
   viewToggle: {
@@ -503,8 +503,8 @@ const styles = {
   },
   actionButtons: {
     display: 'flex',
+    justifyContent: 'center',
     gap: '0.5rem',
-    flexWrap: 'wrap' as const,
   },
   dateControlBar: {
     display: 'flex',

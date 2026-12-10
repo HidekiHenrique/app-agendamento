@@ -22,7 +22,9 @@ No ar desde 10/12/2026:
 **Antes de liberar o app para clientes (obrigatório):**
 
 - [ ] **Trocar o `JWT_SECRET` da produção.** Por enquanto é o mesmo do `.env` local (decisão de 10/12/2026). Quem tem o segredo cria token de admin. Gerar com `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`, editar no painel da API e fazer Redeploy; a troca só desloga todo mundo.
-- [ ] **Limpar os dados de teste do Supabase:** nomes com `[TESTE]` e e-mails `@teste.invalid`. Depois, cadastrar os serviços reais pelo painel da admin.
+- [x] **Banco zerado em 10/12/2026:** todas as tabelas limpas (dados de teste e 3 contas de clientes criadas pelo site) e IDs reiniciados.
+- [x] **Clientes importadas dos contatos do iPhone da admin** (775 com nome e telefone, em 10/12/2026). A agenda tem contatos que não são clientes (contador, consultório etc.); a admin apaga pela tela de clientes.
+- [ ] **Cadastrar os serviços reais** pelo painel da admin (a tabela de serviços está vazia).
 - [ ] **Plano da Vercel:** o Hobby (gratuito) é só para uso não comercial; para uso real do salão, o Pro.
 - [ ] **Se mudar o endereço do site** (domínio próprio, por exemplo), atualizar `CORS_ORIGINS` na API e `VITE_API_URL` se a API mudar, e fazer Redeploy.
 - [ ] **Migrations não rodam no deploy:** ao mudar o banco, aplicar `npx prisma migrate deploy` antes de publicar.
