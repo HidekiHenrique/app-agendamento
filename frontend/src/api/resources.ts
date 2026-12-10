@@ -1,6 +1,8 @@
 import { api } from './client';
 import type {
   Appointment,
+  AppointmentHistory,
+  AppointmentSummary,
   AppointmentStatus,
   AvailableSlots,
   Client,
@@ -10,6 +12,9 @@ import type {
 } from './types';
 
 type TreatmentInput = { name: string; durationMin: number; price: number };
+
+/** Na edição, null apaga o campo opcional. */
+type ClientInput = { name: string; phone?: string | null; email?: string | null; notes?: string | null };
 
 const query = (params: Record<string, string | number | undefined>) => {
   const search = new URLSearchParams();
@@ -32,8 +37,9 @@ export const authApi = {
 export const clientsApi = {
   list: (search?: string) => api.get<Client[]>(`/clients${query({ search })}`),
 
-  create: (data: { name: string; phone?: string; email?: string; notes?: string }) =>
-    api.post<Client>('/clients', data),
+  create: (data: ClientInput) => api.post<Client>('/clients', data),
+
+  update: (id: number, data: Partial<ClientInput>) => api.patch<Client>(`/clients/${id}`, data),
 
   setCredentials: (id: number, data: { email: string; password: string }) =>
     api.patch<{ message: string; email: string }>(`/clients/${id}/credentials`, data),
@@ -62,6 +68,17 @@ export const timeBlocksApi = {
 export const appointmentsApi = {
   // Administradora
   listByDay: (date: string) => api.get<Appointment[]>(`/appointments${query({ date })}`),
+
+  /** Semana/mês: período de até 42 dias. */
+  listByRange: (from: string, to: string) =>
+    api.get<Appointment[]>(`/appointments${query({ from, to })}`),
+
+  history: (filters: { from?: string; to?: string; status?: AppointmentStatus; clientId?: number; page?: number }) =>
+    api.get<AppointmentHistory>(`/appointments/history${query(filters)}`),
+
+  /** Extrato (só concluídos), período de até 366 dias. */
+  summary: (from: string, to: string) =>
+    api.get<AppointmentSummary>(`/appointments/summary${query({ from, to })}`),
 
   create: (data: { clientId: number; treatmentId: number; startsAt: string; notes?: string }) =>
     api.post<Appointment>('/appointments', data),

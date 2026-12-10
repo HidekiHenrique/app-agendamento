@@ -1,17 +1,106 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { appointmentsApi, clientsApi, timeBlocksApi, treatmentsApi } from '../api/resources';
+import { appointmentsApi, timeBlocksApi, treatmentsApi } from '../api/resources';
 import type { Appointment, Client, TimeBlock, Treatment } from '../api/types';
 import { errorMessage } from '../utils/errors';
-import { formatCalendarDate, formatPrice, formatTime, todayISO } from '../utils/format';
+import { capitalize, formatCalendarDate, formatPrice, formatTime, todayISO } from '../utils/format';
 import { STATUS_LABEL } from '../utils/status';
+import { formatPhone } from '../utils/phone';
+import { WhatsAppButton } from '../components/WhatsAppButton';
+import { ClientPicker } from '../components/ClientPicker';
+import { MonthView, WeekView } from '../components/CalendarViews';
+import { addDays, addMonths, weekRange } from '../utils/period';
 
-/** Agenda do dia (visão da administradora). */
+type View = 'day' | 'week' | 'month';
+
+const VIEW_LABEL: Record<View, string> = { day: 'Dia', week: 'Semana', month: 'Mês' };
+
+/** Agenda da administradora: visão do dia, da semana ou do mês. */
 export function SchedulePage() {
+  const [view, setView] = useState<View>('day');
   const [date, setDate] = useState(todayISO());
+
+  const step = (direction: 1 | -1) => {
+    if (view === 'day') setDate(addDays(date, direction));
+    if (view === 'week') setDate(addDays(date, 7 * direction));
+    if (view === 'month') setDate(addMonths(date, direction));
+  };
+
+  const openDay = (day: string) => {
+    setDate(day);
+    setView('day');
+  };
+
+  const week = weekRange(date);
+  const subtitle =
+    view === 'day'
+      ? formatCalendarDate(date, { weekday: 'long', day: '2-digit', month: 'long' })
+      : view === 'week'
+        ? `${formatCalendarDate(week.from, { day: '2-digit', month: '2-digit' })} a ${formatCalendarDate(week.to, { day: '2-digit', month: '2-digit', year: 'numeric' })}`
+        : formatCalendarDate(date, { month: 'long', year: 'numeric' });
+
+  return (
+    <div>
+      <div style={styles.topHeader}>
+        <div>
+          <h2 style={{ fontSize: '1.35rem', fontWeight: 500, margin: 0 }}>Agenda</h2>
+          <p style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem', margin: '0.2rem 0 0' }}>
+            {capitalize(subtitle)}
+          </p>
+        </div>
+
+        <div style={styles.viewToggle} role="tablist" aria-label="Visão da agenda">
+          {(Object.keys(VIEW_LABEL) as View[]).map((option) => (
+            <button
+              key={option}
+              type="button"
+              role="tab"
+              aria-selected={view === option}
+              onClick={() => setView(option)}
+              style={styles.viewOption(view === option)}
+            >
+              {VIEW_LABEL[option]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div style={styles.dateControlBar}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <button type="button" onClick={() => step(-1)} className="btn btn-secondary" style={styles.arrowButton} aria-label="Anterior">
+            ‹
+          </button>
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => e.target.value && setDate(e.target.value)}
+            className="input-field"
+            style={{ width: 'auto', padding: '0.45rem 0.75rem', fontWeight: 500 }}
+          />
+          <button type="button" onClick={() => step(1)} className="btn btn-secondary" style={styles.arrowButton} aria-label="Próximo">
+            ›
+          </button>
+        </div>
+        <button
+          onClick={() => setDate(todayISO())}
+          className="btn btn-secondary"
+          style={{ padding: '0.45rem 0.8rem', fontSize: '0.8rem' }}
+        >
+          Hoje
+        </button>
+      </div>
+
+      {view === 'day' && <DaySchedule date={date} />}
+      {view === 'week' && <WeekView date={date} onOpenDay={openDay} />}
+      {view === 'month' && <MonthView date={date} onOpenDay={openDay} />}
+    </div>
+  );
+}
+
+/** Agenda de um dia: atendimentos, bloqueios e formulários. */
+function DaySchedule({ date }: { date: string }) {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [timeBlocks, setTimeBlocks] = useState<TimeBlock[]>([]);
-  const [clients, setClients] = useState<Client[]>([]);
   const [treatments, setTreatments] = useState<Treatment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -20,14 +109,19 @@ export function SchedulePage() {
 
   useEffect(() => {
     treatmentsApi.list().then(setTreatments).catch(() => {});
-    clientsApi.list().then(setClients).catch(() => {});
   }, []);
 
   useEffect(() => {
     loadSchedule();
   }, [date]);
 
+  // Conta as cargas: se a data mudar enquanto uma busca está em andamento,
+  // a resposta antiga é descartada (senão a lista de outro dia sobrescreveria
+  // a do dia escolhido).
+  const loadCount = useRef(0);
+
   async function loadSchedule() {
+    const current = ++loadCount.current;
     setLoading(true);
     setError('');
     try {
@@ -35,12 +129,14 @@ export function SchedulePage() {
         appointmentsApi.listByDay(date),
         timeBlocksApi.list(date),
       ]);
+      if (current !== loadCount.current) return;
       setAppointments(appointmentList);
       setTimeBlocks(blockList);
     } catch (err) {
+      if (current !== loadCount.current) return;
       setError(errorMessage(err, 'Erro ao carregar agenda do dia.'));
     } finally {
-      setLoading(false);
+      if (current === loadCount.current) setLoading(false);
     }
   }
 
@@ -70,51 +166,20 @@ export function SchedulePage() {
 
   return (
     <div>
-      <div style={styles.topHeader}>
-        <div>
-          <h2 style={{ fontSize: '1.35rem', fontWeight: 500, margin: 0 }}>Agenda Diária</h2>
-          <p style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem', margin: '0.2rem 0 0', textTransform: 'capitalize' }}>
-            {formatCalendarDate(date, { weekday: 'long', day: '2-digit', month: 'long' })}
-          </p>
-        </div>
-
-        <div style={styles.actionButtons}>
-          <button
-            onClick={() => setShowAppointmentForm((v) => !v)}
-            className="btn btn-primary"
-            style={{ fontSize: '0.85rem', padding: '0.5rem 0.9rem' }}
-          >
-            {showAppointmentForm ? 'Fechar Formulário' : '+ Agendar Atendimento'}
-          </button>
-          <button
-            onClick={() => setShowBlockForm((v) => !v)}
-            className="btn btn-outline"
-            style={{ fontSize: '0.85rem', padding: '0.5rem 0.9rem' }}
-          >
-            {showBlockForm ? 'Fechar Bloqueio' : '🔒 Bloquear Horário'}
-          </button>
-        </div>
-      </div>
-
-      <div style={styles.dateControlBar}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <span style={{ fontSize: '0.85rem', color: 'var(--color-text-secondary)', fontWeight: 500 }}>
-            Selecionar Data:
-          </span>
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="input-field"
-            style={{ width: 'auto', padding: '0.45rem 0.75rem', fontWeight: 500 }}
-          />
-        </div>
+      <div style={{ ...styles.actionButtons, marginBottom: '1rem' }}>
         <button
-          onClick={() => setDate(todayISO())}
-          className="btn btn-secondary"
-          style={{ padding: '0.45rem 0.8rem', fontSize: '0.8rem' }}
+          onClick={() => setShowAppointmentForm((v) => !v)}
+          className="btn btn-primary"
+          style={{ fontSize: '0.85rem', padding: '0.5rem 0.9rem' }}
         >
-          Hoje
+          {showAppointmentForm ? 'Fechar Formulário' : '+ Agendar Atendimento'}
+        </button>
+        <button
+          onClick={() => setShowBlockForm((v) => !v)}
+          className="btn btn-outline"
+          style={{ fontSize: '0.85rem', padding: '0.5rem 0.9rem' }}
+        >
+          {showBlockForm ? 'Fechar Bloqueio' : '🔒 Bloquear Horário'}
         </button>
       </div>
 
@@ -134,7 +199,6 @@ export function SchedulePage() {
       {showAppointmentForm && (
         <NewAppointmentForm
           date={date}
-          clients={clients}
           treatments={treatments}
           onCreated={() => {
             setShowAppointmentForm(false);
@@ -204,9 +268,10 @@ export function SchedulePage() {
                   <h4 style={styles.clientName}>{appointment.client?.name || 'Cliente'}</h4>
                   {appointment.client?.phone && (
                     <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
-                      ({appointment.client.phone})
+                      {formatPhone(appointment.client.phone)}
                     </span>
                   )}
+                  {appointment.status === 'scheduled' && <WhatsAppButton appointment={appointment} />}
                 </div>
                 <div style={styles.treatmentInfo}>
                   <span style={{ color: 'var(--color-primary)', fontWeight: 500 }}>{appointment.treatment.name}</span>
@@ -321,18 +386,16 @@ function NewTimeBlockForm({
 
 function NewAppointmentForm({
   date,
-  clients,
   treatments,
   onCreated,
   onCancel,
 }: {
   date: string;
-  clients: Client[];
   treatments: Treatment[];
   onCreated: () => void;
   onCancel: () => void;
 }) {
-  const [clientId, setClientId] = useState('');
+  const [client, setClient] = useState<Client | null>(null);
   const [treatmentId, setTreatmentId] = useState('');
   const [time, setTime] = useState('09:00');
   const [error, setError] = useState('');
@@ -341,10 +404,14 @@ function NewAppointmentForm({
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError('');
+    if (!client) {
+      setError('Busque e selecione a cliente.');
+      return;
+    }
     setSaving(true);
     try {
       await appointmentsApi.create({
-        clientId: Number(clientId),
+        clientId: client.id,
         treatmentId: Number(treatmentId),
         startsAt: `${date}T${time}:00`,
       });
@@ -368,14 +435,7 @@ function NewAppointmentForm({
       <div style={styles.formRow}>
         <div className="input-group" style={{ flex: '2 1 200px', margin: 0 }}>
           <label className="input-label">Cliente</label>
-          <select value={clientId} onChange={(e) => setClientId(e.target.value)} required className="input-field">
-            <option value="">Selecione a cliente...</option>
-            {clients.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} {c.phone ? `(${c.phone})` : ''}
-              </option>
-            ))}
-          </select>
+          <ClientPicker selected={client} onSelect={setClient} />
         </div>
 
         <div className="input-group" style={{ flex: '2 1 200px', margin: 0 }}>
@@ -416,6 +476,30 @@ const styles = {
     marginBottom: '1rem',
     flexWrap: 'wrap' as const,
     gap: '0.75rem',
+  },
+  viewToggle: {
+    display: 'inline-flex',
+    padding: '3px',
+    background: 'var(--color-surface)',
+    border: '1px solid var(--color-border)',
+    borderRadius: 'var(--radius-full)',
+  },
+  viewOption: (selected: boolean) => ({
+    border: 'none',
+    background: selected ? '#FFFFFF' : 'transparent',
+    color: selected ? 'var(--color-primary)' : 'var(--color-text-secondary)',
+    fontWeight: selected ? 600 : 500,
+    fontSize: '0.82rem',
+    padding: '0.4rem 0.9rem',
+    borderRadius: 'var(--radius-full)',
+    cursor: 'pointer',
+    boxShadow: selected ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+    fontFamily: 'var(--font-family)',
+  }),
+  arrowButton: {
+    padding: '0.35rem 0.7rem',
+    fontSize: '1rem',
+    lineHeight: 1,
   },
   actionButtons: {
     display: 'flex',

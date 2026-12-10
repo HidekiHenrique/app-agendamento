@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { clientsApi } from '../api/resources';
 import type { Client } from '../api/types';
 import { errorMessage } from '../utils/errors';
+import { formatPhone, isValidOptionalPhone, PHONE_MESSAGE } from '../utils/phone';
 
 const MIN_PASSWORD_LENGTH = 8;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -53,8 +54,8 @@ export function ClientsPage() {
       </div>
 
       {showForm && (
-        <NewClientForm
-          onCreated={() => {
+        <ClientForm
+          onSaved={() => {
             setShowForm(false);
             load();
           }}
@@ -99,38 +100,64 @@ export function ClientsPage() {
   );
 }
 
-function NewClientForm({ onCreated, onCancel }: { onCreated: () => void; onCancel: () => void }) {
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
-  const [notes, setNotes] = useState('');
+/** Cadastro (sem `client`) ou edição (com `client`) dos dados da cliente. */
+function ClientForm({
+  client,
+  onSaved,
+  onCancel,
+}: {
+  client?: Client;
+  onSaved: () => void;
+  onCancel: () => void;
+}) {
+  const isEdit = Boolean(client);
+  const [name, setName] = useState(client?.name ?? '');
+  const [phone, setPhone] = useState(formatPhone(client?.phone));
+  const [email, setEmail] = useState(client?.email ?? '');
+  const [notes, setNotes] = useState(client?.notes ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError('');
+
+    if (!isValidOptionalPhone(phone)) {
+      setError(PHONE_MESSAGE);
+      return;
+    }
+
     setSaving(true);
     try {
-      await clientsApi.create({
-        name: name.trim(),
-        phone: phone.trim() || undefined,
-        email: email.trim() || undefined,
-        notes: notes.trim() || undefined,
-      });
-      onCreated();
+      if (client) {
+        // Na edição, campo apagado vai como null para limpar no banco.
+        await clientsApi.update(client.id, {
+          name: name.trim(),
+          phone: phone.trim() || null,
+          email: email.trim() || null,
+          notes: notes.trim() || null,
+        });
+      } else {
+        await clientsApi.create({
+          name: name.trim(),
+          phone: phone.trim() || undefined,
+          email: email.trim() || undefined,
+          notes: notes.trim() || undefined,
+        });
+      }
+      onSaved();
     } catch (err) {
-      setError(errorMessage(err, 'Erro ao cadastrar cliente.'));
+      setError(errorMessage(err, isEdit ? 'Erro ao salvar alterações.' : 'Erro ao cadastrar cliente.'));
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="card" style={styles.formBox}>
+    <form onSubmit={handleSubmit} className="card" style={isEdit ? styles.editBox : styles.formBox}>
       <div style={styles.formBoxHeader}>
         <h4 style={{ margin: 0, fontSize: '0.95rem', color: 'var(--color-primary)' }}>
-          Cadastrar Cliente Manualmente
+          {isEdit ? 'Editar Cliente' : 'Cadastrar Cliente Manualmente'}
         </h4>
         <button type="button" onClick={onCancel} style={styles.closeButton}>✕</button>
       </div>
@@ -149,9 +176,10 @@ function NewClientForm({ onCreated, onCancel }: { onCreated: () => void; onCance
         </div>
 
         <div className="input-group" style={{ flex: '1 1 140px', margin: 0 }}>
-          <label className="input-label">Telefone / WhatsApp</label>
+          <label className="input-label">WhatsApp (com DDD)</label>
           <input
-            placeholder="(11) 99999-9999"
+            type="tel"
+            placeholder="(11) 98765-4321"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             maxLength={30}
@@ -160,12 +188,16 @@ function NewClientForm({ onCreated, onCancel }: { onCreated: () => void; onCance
         </div>
 
         <div className="input-group" style={{ flex: '2 1 200px', margin: 0 }}>
-          <label className="input-label">E-mail (opcional)</label>
+          <label className="input-label">
+            E-mail {client?.hasLogin ? '(usado no login)' : '(opcional)'}
+          </label>
           <input
             type="email"
             placeholder="cliente@email.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            required={client?.hasLogin}
+            maxLength={200}
             className="input-field"
           />
         </div>
@@ -187,7 +219,7 @@ function NewClientForm({ onCreated, onCancel }: { onCreated: () => void; onCance
       <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', marginTop: '1rem' }}>
         <button type="button" onClick={onCancel} className="btn btn-secondary">Cancelar</button>
         <button type="submit" disabled={saving} className="btn btn-primary">
-          {saving ? 'Salvando...' : 'Salvar Cadastro'}
+          {saving ? 'Salvando...' : isEdit ? 'Salvar Alterações' : 'Salvar Cadastro'}
         </button>
       </div>
     </form>
@@ -195,6 +227,7 @@ function NewClientForm({ onCreated, onCancel }: { onCreated: () => void; onCance
 }
 
 function ClientItem({ client, onUpdated }: { client: Client; onUpdated: () => void }) {
+  const [editingData, setEditingData] = useState(false);
   const [editingCredentials, setEditingCredentials] = useState(false);
   const [email, setEmail] = useState(client.email || '');
   const [password, setPassword] = useState('');
@@ -246,15 +279,26 @@ function ClientItem({ client, onUpdated }: { client: Client; onUpdated: () => vo
             )}
           </div>
           <div style={styles.clientMeta}>
-            {client.phone && <span>WhatsApp: {client.phone} · </span>}
+            {client.phone && <span>WhatsApp: {formatPhone(client.phone)} · </span>}
             {client.email ? <span>{client.email}</span> : <em style={{ color: 'var(--color-text-light)' }}>Sem e-mail</em>}
           </div>
           {client.notes && <p style={styles.clientNotes}>Obs: {client.notes}</p>}
         </div>
 
-        <div>
+        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' as const }}>
           <button
             onClick={() => {
+              setEditingCredentials(false);
+              setEditingData((v) => !v);
+            }}
+            className="btn btn-secondary"
+            style={{ padding: '0.4rem 0.8rem', fontSize: '0.8rem' }}
+          >
+            ✏️ Editar
+          </button>
+          <button
+            onClick={() => {
+              setEditingData(false);
               setEmail(client.email || '');
               setEditingCredentials((v) => !v);
             }}
@@ -265,6 +309,17 @@ function ClientItem({ client, onUpdated }: { client: Client; onUpdated: () => vo
           </button>
         </div>
       </div>
+
+      {editingData && (
+        <ClientForm
+          client={client}
+          onSaved={() => {
+            setEditingData(false);
+            onUpdated();
+          }}
+          onCancel={() => setEditingData(false)}
+        />
+      )}
 
       {editingCredentials && (
         <form onSubmit={handleSaveCredentials} style={styles.credentialsBox}>
@@ -330,6 +385,11 @@ const styles = {
     marginBottom: '1.5rem',
     background: '#FFFFFF',
     border: '1.5px solid var(--color-primary-border)',
+  },
+  editBox: {
+    marginTop: '0.85rem',
+    background: 'var(--color-surface)',
+    border: '1px solid var(--color-border)',
   },
   formBoxHeader: {
     display: 'flex',

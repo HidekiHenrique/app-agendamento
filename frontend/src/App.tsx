@@ -8,9 +8,11 @@ import { TreatmentsPage } from './pages/TreatmentsPage';
 import { ClientsPage } from './pages/ClientsPage';
 import { BookAppointmentPage } from './pages/BookAppointmentPage';
 import { MyAppointmentsPage } from './pages/MyAppointmentsPage';
+import { HistoryPage } from './pages/HistoryPage';
+import { StatementPage } from './pages/StatementPage';
 import { BrandHeader } from './components/BrandHeader';
 
-type AdminTab = 'schedule' | 'treatments' | 'clients';
+type AdminTab = 'schedule' | 'history' | 'statement' | 'treatments' | 'clients';
 type ClientTab = 'book' | 'my-appointments';
 
 /** Layout comum: barra superior, abas e conteúdo. */
@@ -65,7 +67,9 @@ function AdminApp() {
       subtitle="Painel da Administradora"
       greeting={<span style={styles.userEmail}>{user?.email}</span>}
       tabs={[
-        { id: 'schedule', label: 'Agenda Geral' },
+        { id: 'schedule', label: 'Agenda' },
+        { id: 'history', label: 'Histórico' },
+        { id: 'statement', label: 'Extrato' },
         { id: 'treatments', label: 'Serviços' },
         { id: 'clients', label: 'Clientes' },
       ]}
@@ -73,6 +77,8 @@ function AdminApp() {
       onTabChange={setTab}
     >
       {tab === 'schedule' && <SchedulePage />}
+      {tab === 'history' && <HistoryPage />}
+      {tab === 'statement' && <StatementPage />}
       {tab === 'treatments' && <TreatmentsPage />}
       {tab === 'clients' && <ClientsPage />}
     </AppShell>
@@ -172,6 +178,7 @@ const styles = {
   },
   nav: {
     display: 'flex',
+    flexWrap: 'wrap' as const,
     gap: '0.5rem',
     justifyContent: 'center',
     padding: '1rem 0.75rem 0.5rem',
