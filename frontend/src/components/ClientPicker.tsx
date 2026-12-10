@@ -14,9 +14,12 @@ const MIN_SEARCH_LENGTH = 2;
 export function ClientPicker({
   selected,
   onSelect,
+  autoFocus = true,
 }: {
   selected: Client | null;
   onSelect: (client: Client | null) => void;
+  /** No formulário de agendamento o foco já vai para a busca. */
+  autoFocus?: boolean;
 }) {
   const [search, setSearch] = useState('');
   const [results, setResults] = useState<Client[]>([]);
@@ -83,7 +86,7 @@ export function ClientPicker({
         onChange={(e) => setSearch(e.target.value)}
         className="input-field"
         autoComplete="off"
-        autoFocus
+        autoFocus={autoFocus}
       />
 
       {canSearch && (

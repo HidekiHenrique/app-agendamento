@@ -2,10 +2,11 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { Prisma, Treatment } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { PUBLIC_CLIENT_SELECT } from '../common/client-select';
-import { addMinutes, dayBounds, localInstant, localParts, overlaps, toDate } from '../common/local-time';
+import { addMinutes, dayBounds, localInstant, localParts, overlaps, rangeBounds, toDate } from '../common/local-time';
 import { BUSINESS_HOURS, isClosedDay, outsideBusinessHoursReason } from './business-hours';
 import { CreateAppointmentDto, CreateOwnAppointmentDto } from './dto/create-appointment.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
+import { HistoryQueryDto } from './dto/history-query.dto';
 
 type Tx = Prisma.TransactionClient;
 
@@ -25,6 +26,11 @@ const SCHEDULE_LOCK_KEY = 7_310_001;
 /** Nenhum atendimento dura mais que isso; limita a busca por sobreposição. */
 const MAX_LOOKBACK_MIN = 24 * 60;
 
+/** Limites de período: calendário (semana/mês com folga), extrato (1 ano). */
+const CALENDAR_MAX_DAYS = 42;
+const SUMMARY_MAX_DAYS = 366;
+const HISTORY_PAGE_SIZE = 30;
+
 const endOf = (a: { startsAt: Date; durationMin: number }) => addMinutes(a.startsAt, a.durationMin);
 
 @Injectable()
@@ -41,6 +47,86 @@ export class AppointmentsService {
       include: APPOINTMENT_INCLUDE,
       orderBy: { startsAt: 'asc' },
     });
+  }
+
+  /**
+   * Agendamentos de um período (visões semanal e mensal da administradora).
+   */
+  listByRange(from: string, to: string) {
+    const { start, end } = rangeBounds(from, to, CALENDAR_MAX_DAYS);
+    return this.prisma.appointment.findMany({
+      where: { startsAt: { gte: start, lte: end } },
+      include: APPOINTMENT_INCLUDE,
+      orderBy: { startsAt: 'asc' },
+    });
+  }
+
+  /**
+   * Histórico paginado, do mais recente para o mais antigo. Filtros opcionais
+   * de período, status e cliente.
+   */
+  async history({ from, to, status, clientId, page = 1 }: HistoryQueryDto) {
+    const startsAt: Prisma.DateTimeFilter = {};
+    if (from) startsAt.gte = dayBounds(from, 'from').start;
+    if (to) startsAt.lte = dayBounds(to, 'to').end;
+    if (startsAt.gte && startsAt.lte && startsAt.lte < startsAt.gte) {
+      throw new BadRequestException('A data final deve ser igual ou posterior à data inicial.');
+    }
+
+    const where: Prisma.AppointmentWhereInput = { startsAt, status, clientId };
+    const [total, items] = await Promise.all([
+      this.prisma.appointment.count({ where }),
+      this.prisma.appointment.findMany({
+        where,
+        include: APPOINTMENT_INCLUDE,
+        orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * HISTORY_PAGE_SIZE,
+        take: HISTORY_PAGE_SIZE,
+      }),
+    ]);
+    return { items, total, page, pageSize: HISTORY_PAGE_SIZE };
+  }
+
+  /**
+   * Extrato: soma dos atendimentos CONCLUÍDOS no período, com o total por
+   * serviço e por dia. Usa o preço cobrado (chargedPrice), não o preço atual.
+   */
+  async summary(from: string, to: string) {
+    const { start, end } = rangeBounds(from, to, SUMMARY_MAX_DAYS);
+    const appointments = await this.prisma.appointment.findMany({
+      where: { status: 'completed', startsAt: { gte: start, lte: end } },
+      select: { startsAt: true, chargedPrice: true, treatment: { select: { id: true, name: true } } },
+      orderBy: { startsAt: 'asc' },
+    });
+
+    // Decimal em todas as somas: com número de ponto flutuante, centavos se perdem.
+    const zero = new Prisma.Decimal(0);
+    let total = zero;
+    const byTreatment = new Map<number, { treatmentId: number; name: string; count: number; total: Prisma.Decimal }>();
+    const byDay = new Map<string, { date: string; count: number; total: Prisma.Decimal }>();
+
+    for (const a of appointments) {
+      total = total.plus(a.chargedPrice);
+
+      const t = byTreatment.get(a.treatment.id) ?? { treatmentId: a.treatment.id, name: a.treatment.name, count: 0, total: zero };
+      byTreatment.set(a.treatment.id, { ...t, count: t.count + 1, total: t.total.plus(a.chargedPrice) });
+
+      const date = localParts(a.startsAt).date;
+      const d = byDay.get(date) ?? { date, count: 0, total: zero };
+      byDay.set(date, { ...d, count: d.count + 1, total: d.total.plus(a.chargedPrice) });
+    }
+
+    const money = (value: Prisma.Decimal) => value.toFixed(2);
+    return {
+      from,
+      to,
+      count: appointments.length,
+      total: money(total),
+      byTreatment: [...byTreatment.values()]
+        .sort((a, b) => b.total.comparedTo(a.total))
+        .map((t) => ({ ...t, total: money(t.total) })),
+      byDay: [...byDay.values()].map((d) => ({ ...d, total: money(d.total) })),
+    };
   }
 
   /**

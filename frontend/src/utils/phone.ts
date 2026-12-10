@@ -1,4 +1,5 @@
-import { formatCalendarDate, formatTime, SALON_TIMEZONE } from './format';
+import { formatCalendarDate, formatTime } from './format';
+import { localDateOf } from './period';
 
 /**
  * Telefone vem da API só com dígitos, com DDD e sem o 55 ("11987654321").
@@ -43,7 +44,7 @@ export function whatsappLink(phone: string | null | undefined, message: string):
  */
 export function confirmationMessage(clientName: string, startsAt: string): string {
   const firstName = clientName.trim().split(/\s+/)[0] || clientName;
-  const localDate = new Date(startsAt).toLocaleDateString('en-CA', { timeZone: SALON_TIMEZONE });
+  const localDate = localDateOf(startsAt);
   const day = formatCalendarDate(localDate, { day: '2-digit', month: '2-digit' });
   const weekday = formatCalendarDate(localDate, { weekday: 'long' }).replace('-feira', '');
   return `Olá, ${firstName}! Passando para confirmar seu horário no dia ${day} (${weekday}) às ${formatTime(startsAt)}. Pode confirmar?`;

@@ -39,6 +39,11 @@ export function formatCalendarDate(isoDate: string, options: Intl.DateTimeFormat
   return new Date(`${isoDate}T12:00:00Z`).toLocaleDateString('pt-BR', { timeZone: 'UTC', ...options });
 }
 
+/** Só a primeira letra maiúscula: "Sábado, 12 de dezembro" (não "De Dezembro"). */
+export function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** "R$ 150,00" — aceita o Decimal da API (texto) ou um número. */
 export function formatPrice(value: string | number): string {
   return priceFormat.format(Number(value));

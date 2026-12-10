@@ -58,3 +58,20 @@ export interface AvailableSlots {
   durationMin: number;
   slots: string[];
 }
+
+export interface AppointmentHistory {
+  items: Appointment[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/** Extrato: só atendimentos concluídos. Valores em texto ("150.00"). */
+export interface AppointmentSummary {
+  from: string;
+  to: string;
+  count: number;
+  total: string;
+  byTreatment: { treatmentId: number; name: string; count: number; total: string }[];
+  byDay: { date: string; count: number; total: string }[];
+}

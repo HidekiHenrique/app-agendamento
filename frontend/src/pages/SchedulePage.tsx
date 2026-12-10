@@ -3,14 +3,102 @@ import type { FormEvent } from 'react';
 import { appointmentsApi, timeBlocksApi, treatmentsApi } from '../api/resources';
 import type { Appointment, Client, TimeBlock, Treatment } from '../api/types';
 import { errorMessage } from '../utils/errors';
-import { formatCalendarDate, formatPrice, formatTime, todayISO } from '../utils/format';
+import { capitalize, formatCalendarDate, formatPrice, formatTime, todayISO } from '../utils/format';
 import { STATUS_LABEL } from '../utils/status';
-import { confirmationMessage, formatPhone, whatsappLink } from '../utils/phone';
+import { formatPhone } from '../utils/phone';
+import { WhatsAppButton } from '../components/WhatsAppButton';
 import { ClientPicker } from '../components/ClientPicker';
+import { MonthView, WeekView } from '../components/CalendarViews';
+import { addDays, addMonths, weekRange } from '../utils/period';
 
-/** Agenda do dia (visão da administradora). */
+type View = 'day' | 'week' | 'month';
+
+const VIEW_LABEL: Record<View, string> = { day: 'Dia', week: 'Semana', month: 'Mês' };
+
+/** Agenda da administradora: visão do dia, da semana ou do mês. */
 export function SchedulePage() {
+  const [view, setView] = useState<View>('day');
   const [date, setDate] = useState(todayISO());
+
+  const step = (direction: 1 | -1) => {
+    if (view === 'day') setDate(addDays(date, direction));
+    if (view === 'week') setDate(addDays(date, 7 * direction));
+    if (view === 'month') setDate(addMonths(date, direction));
+  };
+
+  const openDay = (day: string) => {
+    setDate(day);
+    setView('day');
+  };
+
+  const week = weekRange(date);
+  const subtitle =
+    view === 'day'
+      ? formatCalendarDate(date, { weekday: 'long', day: '2-digit', month: 'long' })
+      : view === 'week'
+        ? `${formatCalendarDate(week.from, { day: '2-digit', month: '2-digit' })} a ${formatCalendarDate(week.to, { day: '2-digit', month: '2-digit', year: 'numeric' })}`
+        : formatCalendarDate(date, { month: 'long', year: 'numeric' });
+
+  return (
+    <div>
+      <div style={styles.topHeader}>
+        <div>
+          <h2 style={{ fontSize: '1.35rem', fontWeight: 500, margin: 0 }}>Agenda</h2>
+          <p style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem', margin: '0.2rem 0 0' }}>
+            {capitalize(subtitle)}
+          </p>
+        </div>
+
+        <div style={styles.viewToggle} role="tablist" aria-label="Visão da agenda">
+          {(Object.keys(VIEW_LABEL) as View[]).map((option) => (
+            <button
+              key={option}
+              type="button"
+              role="tab"
+              aria-selected={view === option}
+              onClick={() => setView(option)}
+              style={styles.viewOption(view === option)}
+            >
+              {VIEW_LABEL[option]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div style={styles.dateControlBar}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <button type="button" onClick={() => step(-1)} className="btn btn-secondary" style={styles.arrowButton} aria-label="Anterior">
+            ‹
+          </button>
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => e.target.value && setDate(e.target.value)}
+            className="input-field"
+            style={{ width: 'auto', padding: '0.45rem 0.75rem', fontWeight: 500 }}
+          />
+          <button type="button" onClick={() => step(1)} className="btn btn-secondary" style={styles.arrowButton} aria-label="Próximo">
+            ›
+          </button>
+        </div>
+        <button
+          onClick={() => setDate(todayISO())}
+          className="btn btn-secondary"
+          style={{ padding: '0.45rem 0.8rem', fontSize: '0.8rem' }}
+        >
+          Hoje
+        </button>
+      </div>
+
+      {view === 'day' && <DaySchedule date={date} />}
+      {view === 'week' && <WeekView date={date} onOpenDay={openDay} />}
+      {view === 'month' && <MonthView date={date} onOpenDay={openDay} />}
+    </div>
+  );
+}
+
+/** Agenda de um dia: atendimentos, bloqueios e formulários. */
+function DaySchedule({ date }: { date: string }) {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [timeBlocks, setTimeBlocks] = useState<TimeBlock[]>([]);
   const [treatments, setTreatments] = useState<Treatment[]>([]);
@@ -78,51 +166,20 @@ export function SchedulePage() {
 
   return (
     <div>
-      <div style={styles.topHeader}>
-        <div>
-          <h2 style={{ fontSize: '1.35rem', fontWeight: 500, margin: 0 }}>Agenda Diária</h2>
-          <p style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem', margin: '0.2rem 0 0', textTransform: 'capitalize' }}>
-            {formatCalendarDate(date, { weekday: 'long', day: '2-digit', month: 'long' })}
-          </p>
-        </div>
-
-        <div style={styles.actionButtons}>
-          <button
-            onClick={() => setShowAppointmentForm((v) => !v)}
-            className="btn btn-primary"
-            style={{ fontSize: '0.85rem', padding: '0.5rem 0.9rem' }}
-          >
-            {showAppointmentForm ? 'Fechar Formulário' : '+ Agendar Atendimento'}
-          </button>
-          <button
-            onClick={() => setShowBlockForm((v) => !v)}
-            className="btn btn-outline"
-            style={{ fontSize: '0.85rem', padding: '0.5rem 0.9rem' }}
-          >
-            {showBlockForm ? 'Fechar Bloqueio' : '🔒 Bloquear Horário'}
-          </button>
-        </div>
-      </div>
-
-      <div style={styles.dateControlBar}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <span style={{ fontSize: '0.85rem', color: 'var(--color-text-secondary)', fontWeight: 500 }}>
-            Selecionar Data:
-          </span>
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="input-field"
-            style={{ width: 'auto', padding: '0.45rem 0.75rem', fontWeight: 500 }}
-          />
-        </div>
+      <div style={{ ...styles.actionButtons, marginBottom: '1rem' }}>
         <button
-          onClick={() => setDate(todayISO())}
-          className="btn btn-secondary"
-          style={{ padding: '0.45rem 0.8rem', fontSize: '0.8rem' }}
+          onClick={() => setShowAppointmentForm((v) => !v)}
+          className="btn btn-primary"
+          style={{ fontSize: '0.85rem', padding: '0.5rem 0.9rem' }}
         >
-          Hoje
+          {showAppointmentForm ? 'Fechar Formulário' : '+ Agendar Atendimento'}
+        </button>
+        <button
+          onClick={() => setShowBlockForm((v) => !v)}
+          className="btn btn-outline"
+          style={{ fontSize: '0.85rem', padding: '0.5rem 0.9rem' }}
+        >
+          {showBlockForm ? 'Fechar Bloqueio' : '🔒 Bloquear Horário'}
         </button>
       </div>
 
@@ -242,55 +299,6 @@ export function SchedulePage() {
         ))}
       </div>
     </div>
-  );
-}
-
-/** Abre o WhatsApp da cliente com a mensagem de confirmação já escrita. */
-function WhatsAppButton({ appointment }: { appointment: Appointment }) {
-  const name = appointment.client?.name ?? '';
-  const link = whatsappLink(appointment.client?.phone, confirmationMessage(name, appointment.startsAt));
-
-  if (!link) {
-    return (
-      <span
-        title="Cliente sem telefone válido: corrija na aba Clientes"
-        aria-label="WhatsApp indisponível: cliente sem telefone válido"
-        style={{ ...styles.whatsappButton, ...styles.whatsappDisabled }}
-      >
-        <WhatsAppIcon />
-      </span>
-    );
-  }
-
-  return (
-    <a
-      href={link}
-      target="_blank"
-      rel="noopener noreferrer"
-      title="Confirmar horário pelo WhatsApp"
-      aria-label={`Confirmar horário de ${name} pelo WhatsApp`}
-      style={styles.whatsappButton}
-    >
-      <WhatsAppIcon />
-    </a>
-  );
-}
-
-/** Balão de conversa com telefone (ícone simples, sem depender de biblioteca). */
-function WhatsAppIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M12 2.5a9.5 9.5 0 0 0-8.2 14.3L2.5 21.5l4.8-1.3A9.5 9.5 0 1 0 12 2.5Z"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M8.6 7.6c.2-.4.5-.4.8-.4h.5c.2 0 .4.1.5.4l.7 1.7c.1.2 0 .5-.1.7l-.5.6c-.1.2-.1.4 0 .6.6 1.1 1.5 2 2.6 2.6.2.1.4.1.6 0l.6-.5c.2-.2.5-.2.7-.1l1.7.7c.3.1.4.3.4.5v.5c0 .3 0 .6-.4.8-.5.3-1.2.5-1.9.4-3-.5-5.6-3.1-6.1-6.1-.1-.7.1-1.4.4-1.9Z"
-        fill="currentColor"
-      />
-    </svg>
   );
 }
 
@@ -469,6 +477,30 @@ const styles = {
     flexWrap: 'wrap' as const,
     gap: '0.75rem',
   },
+  viewToggle: {
+    display: 'inline-flex',
+    padding: '3px',
+    background: 'var(--color-surface)',
+    border: '1px solid var(--color-border)',
+    borderRadius: 'var(--radius-full)',
+  },
+  viewOption: (selected: boolean) => ({
+    border: 'none',
+    background: selected ? '#FFFFFF' : 'transparent',
+    color: selected ? 'var(--color-primary)' : 'var(--color-text-secondary)',
+    fontWeight: selected ? 600 : 500,
+    fontSize: '0.82rem',
+    padding: '0.4rem 0.9rem',
+    borderRadius: 'var(--radius-full)',
+    cursor: 'pointer',
+    boxShadow: selected ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+    fontFamily: 'var(--font-family)',
+  }),
+  arrowButton: {
+    padding: '0.35rem 0.7rem',
+    fontSize: '1rem',
+    lineHeight: 1,
+  },
   actionButtons: {
     display: 'flex',
     gap: '0.5rem',
@@ -597,22 +629,6 @@ const styles = {
     display: 'flex',
     gap: '0.4rem',
     alignItems: 'center',
-  },
-  whatsappButton: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '28px',
-    height: '28px',
-    borderRadius: '50%',
-    background: '#25D366',
-    color: '#FFFFFF',
-    textDecoration: 'none',
-  },
-  whatsappDisabled: {
-    background: 'var(--color-border)',
-    color: 'var(--color-text-light)',
-    cursor: 'not-allowed',
   },
   completeButton: {
     padding: '0.4rem 0.8rem',

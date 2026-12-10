@@ -1,6 +1,8 @@
 import { api } from './client';
 import type {
   Appointment,
+  AppointmentHistory,
+  AppointmentSummary,
   AppointmentStatus,
   AvailableSlots,
   Client,
@@ -66,6 +68,17 @@ export const timeBlocksApi = {
 export const appointmentsApi = {
   // Administradora
   listByDay: (date: string) => api.get<Appointment[]>(`/appointments${query({ date })}`),
+
+  /** Semana/mês: período de até 42 dias. */
+  listByRange: (from: string, to: string) =>
+    api.get<Appointment[]>(`/appointments${query({ from, to })}`),
+
+  history: (filters: { from?: string; to?: string; status?: AppointmentStatus; clientId?: number; page?: number }) =>
+    api.get<AppointmentHistory>(`/appointments/history${query(filters)}`),
+
+  /** Extrato (só concluídos), período de até 366 dias. */
+  summary: (from: string, to: string) =>
+    api.get<AppointmentSummary>(`/appointments/summary${query({ from, to })}`),
 
   create: (data: { clientId: number; treatmentId: number; startsAt: string; notes?: string }) =>
     api.post<Appointment>('/appointments', data),

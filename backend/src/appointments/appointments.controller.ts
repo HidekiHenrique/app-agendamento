@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query, UseGuar
 import { AppointmentsService } from './appointments.service';
 import { CreateAppointmentDto, CreateOwnAppointmentDto } from './dto/create-appointment.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
+import { HistoryQueryDto } from './dto/history-query.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -45,11 +46,31 @@ export class AppointmentsController {
 
   // ---- Administradora
 
-  /** GET /appointments?date=2026-09-26 */
+  /**
+   * GET /appointments?date=2026-09-26 (um dia)
+   * GET /appointments?from=2026-09-01&to=2026-09-30 (semana/mês, até 42 dias)
+   */
   @Get()
   @Roles('admin')
-  listByDay(@Query('date') date: string) {
-    return this.appointmentsService.listByDay(date);
+  list(@Query('date') date?: string, @Query('from') from?: string, @Query('to') to?: string) {
+    if (from || to) {
+      return this.appointmentsService.listByRange(from!, to!);
+    }
+    return this.appointmentsService.listByDay(date!);
+  }
+
+  /** GET /appointments/history?from=&to=&status=&clientId=&page= (todos opcionais) */
+  @Get('history')
+  @Roles('admin')
+  history(@Query() query: HistoryQueryDto) {
+    return this.appointmentsService.history(query);
+  }
+
+  /** GET /appointments/summary?from=2026-09-01&to=2026-09-30 (extrato, só concluídos) */
+  @Get('summary')
+  @Roles('admin')
+  summary(@Query('from') from: string, @Query('to') to: string) {
+    return this.appointmentsService.summary(from, to);
   }
 
   @Post()

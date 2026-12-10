@@ -29,13 +29,42 @@ export function toDate(value: string): Date {
   return date;
 }
 
-/** Valida "YYYY-MM-DD" e devolve o instante inicial e final do dia no salão. */
-export function dayBounds(date: string | undefined) {
-  if (!date || !DATE_REGEX.test(date) || Number.isNaN(new Date(`${date}T00:00:00Z`).getTime())) {
-    throw new BadRequestException('Parâmetro "date" deve estar no formato AAAA-MM-DD.');
+const DAY_MS = 24 * 60 * MINUTE_MS;
+
+function assertCalendarDate(value: string | undefined, param: string): asserts value is string {
+  // "2026-02-31" passa na regex, mas vira outro dia no Date: compara de volta.
+  if (
+    !value ||
+    !DATE_REGEX.test(value) ||
+    Number.isNaN(new Date(`${value}T00:00:00Z`).getTime()) ||
+    new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) !== value
+  ) {
+    throw new BadRequestException(`Parâmetro "${param}" deve ser uma data válida no formato AAAA-MM-DD.`);
   }
+}
+
+/** Valida "YYYY-MM-DD" e devolve o instante inicial e final do dia no salão. */
+export function dayBounds(date: string | undefined, param = 'date') {
+  assertCalendarDate(date, param);
   const start = new Date(`${date}T00:00:00${OFFSET}`);
-  const end = new Date(start.getTime() + 24 * 60 * MINUTE_MS - 1);
+  const end = new Date(start.getTime() + DAY_MS - 1);
+  return { start, end };
+}
+
+/**
+ * Período de dias inteiros no salão, de "from" a "to" (inclusive).
+ * maxDays limita o tamanho da busca.
+ */
+export function rangeBounds(from: string | undefined, to: string | undefined, maxDays: number) {
+  const { start } = dayBounds(from, 'from');
+  const { end } = dayBounds(to, 'to');
+  if (end < start) {
+    throw new BadRequestException('A data final deve ser igual ou posterior à data inicial.');
+  }
+  const days = Math.round((end.getTime() + 1 - start.getTime()) / DAY_MS);
+  if (days > maxDays) {
+    throw new BadRequestException(`O período pode ter no máximo ${maxDays} dias.`);
+  }
   return { start, end };
 }
 
