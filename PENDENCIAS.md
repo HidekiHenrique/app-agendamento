@@ -26,6 +26,7 @@ No ar desde 10/12/2026:
 - [ ] **Plano da Vercel:** o Hobby (gratuito) é só para uso não comercial; para uso real do salão, o Pro.
 - [ ] **Se mudar o endereço do site** (domínio próprio, por exemplo), atualizar `CORS_ORIGINS` na API e `VITE_API_URL` se a API mudar, e fazer Redeploy.
 - [ ] **Migrations não rodam no deploy:** ao mudar o banco, aplicar `npx prisma migrate deploy` antes de publicar.
+- [ ] **Se o endereço da API mudar**, atualizar também o `connect-src` da CSP em `frontend/vercel.json`; senão o site para de falar com a API.
 
 ### 2. Supabase
 
@@ -36,6 +37,8 @@ No ar desde 10/12/2026:
 
 ### 3. Melhorias
 
+- [ ] **Atualizar o NestJS (10 → 11/12).** Restam 4 vulnerabilidades moderadas que só somem com ele: SSE no `@nestjs/core` e `file-type` (validador de upload). O app não usa nenhum dos dois, então não são exploráveis hoje. O `package.json` tem `overrides` forçando `body-parser`, `multer` e `qs` corrigidos; revisar ao atualizar (talvez não sejam mais necessários).
+- [ ] **Cadastro público aberto:** qualquer pessoa cria conta de cliente e agenda. Como hoje só a administradora usa, avaliar desligar cadastro e agendamento pela cliente.
 - [ ] **Testes automatizados.** Hoje não há nenhum; tudo foi testado manualmente contra a API.
 - [ ] **Limite de tentativas em serverless.** O contador fica em memória: na Vercel, cada instância conta separado, então a proteção é parcial. Solução definitiva: guardar o contador num armazenamento compartilhado (ex: Redis/Upstash).
 - [ ] **Menos consultas por rota.** Agendar faz ~6 consultas em sequência; algumas podem ser combinadas. Ganho pequeno agora que o banco está em São Paulo.
