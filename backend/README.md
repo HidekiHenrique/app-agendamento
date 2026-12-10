@@ -46,6 +46,22 @@ API em http://localhost:3000, usando o banco do `backend/.env`):
 docker compose up -d --build
 ```
 
+## Deploy na Vercel
+
+Na Vercel a API roda como função serverless, não como servidor ligado:
+
+- `api/index.js` é a função; repassa tudo para `dist/serverless.js`, que
+  monta o Nest na primeira requisição e o reaproveita nas seguintes.
+- `vercel.json` gera o Prisma Client, compila, manda todas as rotas para a
+  função e a coloca em `gru1` (São Paulo), a mesma região do banco.
+- `public/` só tem um `robots.txt`: existe para a Vercel não servir o código
+  como arquivo estático.
+
+No projeto da Vercel, a pasta raiz é `backend`. As variáveis vão no painel
+(o `.env` nunca sobe). Em produção, a `DATABASE_URL` leva também
+`connection_limit=1`. Migrations não rodam no deploy: aplique com
+`npx prisma migrate deploy` antes de publicar uma mudança no banco.
+
 ## Banco de dados
 
 Tabelas e colunas têm os mesmos nomes do código (`Client`, `Treatment`,
@@ -103,7 +119,11 @@ fechado domingo e segunda) ficam em `src/appointments/business-hours.ts`.
 ## Estrutura
 
 ```
+api/index.js        -> função da Vercel (aponta para dist/serverless.js)
 src/
+  app.factory.ts    -> monta o app (helmet, CORS, validação)
+  main.ts           -> servidor local/Docker (app.listen)
+  serverless.ts     -> entrada na Vercel (app reaproveitado entre requisições)
   config/env.ts     -> carrega e valida o .env
   common/           -> fuso horário, e-mail, campos públicos do cliente
   prisma/           -> conexão com o banco
