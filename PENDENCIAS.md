@@ -1,36 +1,105 @@
-# Pendências — revisão de 09/12/2026
+# Pendências e histórico do projeto
 
-Achados de uma revisão geral do código (backend NestJS + frontend React). Ordenados do mais grave ao menos.
+Última atualização: 10/12/2026. Branch de trabalho: `refactor/seguranca-e-ingles` (enviado ao GitHub; PR a abrir).
 
-- [x] **1. Fuso horário quebra em produção.** O frontend manda datas sem fuso (`${data}T${hora}:00` em `frontend/src/pages/AgendaPage.tsx` e `ClienteAgendamentoPage.tsx`), e o backend interpreta com `new Date(...)` no fuso do servidor (`agendamentos.service.ts`: `criar`, `listarPorDia`, `obterHorariosDisponiveis`; `bloqueios.service.ts`). Em servidor UTC, 14:00 vira 11:00 no navegador e o expediente 08h–18h vira 05h–15h. Correção: fixar `America/Sao_Paulo` no backend ou enviar sempre a data com offset (`-03:00`).
-- [x] **2. Cliente agenda em qualquer horário via API.** `POST /agendamentos/cliente` não valida expediente nem intervalo de 30 min — dá pra marcar 3h da manhã ou domingo chamando a API direto.
-- [x] **3. Atendimento passa das 18h e não há dias fechados.** O último slot é sempre 17:30, mesmo para serviço de 2h (`obterHorariosDisponiveis`). Não existe regra de dia da semana.
-  - *10/12: slots e agendamento do cliente agora terminam até 18h; regra de dia fechado existe em `backend/src/agendamentos/expediente.ts` (`diasFechados`), configurada para domingo e segunda.*
-- [x] **4. Corrida no agendamento.** Checagem de conflito e criação não estão numa transação; duas reservas simultâneas no mesmo horário podem passar.
-- [x] **5. Reativar agendamento ignora conflito.** `PATCH /agendamentos/:id/status` de `cancelado` → `agendado` não verifica se o horário já foi ocupado.
-- [x] **6. Data não validada.** `?data=` vazio/mal formatado em `/agendamentos` e `/agendamentos/horarios-disponiveis` gera Invalid Date e erro 500 em vez de 400.
-- [x] **7. `JWT_SECRET` depende de efeito colateral.** Não há `dotenv`/`ConfigModule`; o `.env` só é carregado porque o Prisma Client o lê ao ser importado, antes do `AuthModule` ler `process.env.JWT_SECRET`.
-- [ ] **8. Menores:**
-  - [x] Sem limite de tentativas (rate limit) nos logins.
-  - [x] CORS liberado para qualquer origem (`main.ts`).
-  - [x] Preços em `Float` — melhor `Decimal` para dinheiro.
-  - [x] `CriarClienteDto.email` sem `@IsEmail`.
-  - [x] `backend/.env.example` expõe o ID real do projeto Supabase. *(removido do arquivo em 10/12, mas continua no histórico do git — commit `c366638`)*
-  - [x] `backend/README.md` desatualizado (diz que não há autenticação; cita migration `init`, mas a primeira é `add_snapshot_preco_duracao`).
-  - [ ] Nenhum teste automatizado.
-- [x] **9. Hash de senha vazando na API** *(achado em 10/12)*. Respostas que fazem `include: { cliente: true }` (criar agendamento, agenda do dia, etc.) devolvem o `senhaHash` do cliente, inclusive para a própria cliente no navegador. Correção: usar `select` sem `senhaHash` nesses includes.
-- [x] **10. Login com escolha de perfil** *(10/12)*. Agora o login é único; a administradora é identificada pelo e-mail.
-- [x] **11. Endurecimento de segurança** *(10/12)*: helmet, tamanho máximo nos campos, senha mínima de 8, token de 7 dias, mesma mensagem para e-mail inexistente e senha errada, token sem papel válido recusado.
-- [x] **12. Código em inglês e redundâncias** *(10/12)*. Nomes de funções, variáveis, arquivos, rotas e campos da API em inglês.
-- [x] **14. Banco em inglês** *(10/12)*. Supabase recriado com migration única `init`: tabelas/colunas em inglês, preços `DECIMAL(10,2)`, índices e RLS. Backup do banco anterior feito com `pg_dump`.
-- [ ] **13. Antes do deploy na Vercel:**
-  - [ ] Limpar dados de teste do Supabase (nomes com `[TESTE]`, e-mails `@teste.invalid`).
-  - [ ] Adaptar o backend para rodar como função serverless e configurar as variáveis no painel.
-  - [x] Mover o Supabase para `sa-east-1` (São Paulo) *(10/12: projeto novo; consultas caíram de ~1,3 s para ~80 ms)*.
-  - [ ] Pausar/apagar o projeto Supabase antigo (Oregon, `us-west-2`).
-  - [ ] Gerar um `JWT_SECRET` novo só para produção (não reaproveitar o do `.env` local).
-  - [ ] Função do backend na Vercel na região `gru1` (São Paulo), junto do banco.
-  - [ ] Reavaliar desligar a Data API do Supabase (Project Settings → Data API). Ligada por escolha em 10/12 para manter o Table Editor; protegida por RLS + permissões revogadas. Nunca usar nem expor a chave `service_role`.
-  - [ ] O limite de tentativas fica em memória: em serverless cada instância conta separado (proteção parcial).
+---
 
-Prioridade sugerida: itens 1 e 2 antes de publicar o app.
+## A fazer
+
+### 1. Antes do deploy na Vercel (obrigatório)
+
+- [ ] **Adaptar o backend para serverless.** Hoje a API é um servidor NestJS que fica ligado (`app.listen`). Na Vercel ela precisa virar uma função: um ponto de entrada que reaproveita a instância do Nest entre requisições.
+- [ ] **Função do backend na região `gru1` (São Paulo)**, a mesma do banco. Na região padrão da Vercel (Washington), cada consulta volta a levar centenas de milissegundos.
+- [ ] **Variáveis de ambiente no painel da Vercel** (nunca subir o `.env`):
+  - `DATABASE_URL`: Transaction pooler (porta 6543) com `?pgbouncer=true&connection_limit=1`
+  - `DIRECT_URL`: Session pooler (porta 5432)
+  - `JWT_SECRET`: **gerar um novo só para produção** (`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`)
+  - `ADMIN_EMAIL` e `ADMIN_PASSWORD_HASH`
+  - `CORS_ORIGINS`: endereço final do frontend na Vercel
+- [ ] **Frontend:** `VITE_API_URL` apontando para a API em produção. Nada secreto em variáveis `VITE_`, porque elas vão para o navegador.
+- [ ] **Limpar os dados de teste do Supabase:** nomes com `[TESTE]` e e-mails `@teste.invalid`. Depois, cadastrar os serviços reais pelo painel da admin.
+- [ ] **Testar o login da administradora com a senha real.** Ainda não foi testado; os testes usaram um token gerado com o `JWT_SECRET`.
+
+### 2. Supabase
+
+- [ ] **Pausar ou apagar o projeto antigo** (Oregon, `us-west-2`). Não é mais usado.
+- [ ] **Backup do banco antigo:** está em `/tmp/claude-1000/s/462287738302/scratchpad/backup-supabase-2026-12-10.sql`, uma pasta temporária que some ao reiniciar o computador. Mover para um lugar seguro se quiser guardar; só tem dados de teste.
+- [ ] **Reavaliar desligar a Data API** (Project Settings → Data API). Ficou ligada por escolha, para manter o Table Editor funcionando. Está protegida por RLS e pelas permissões revogadas. Nunca usar nem expor a chave `service_role`.
+- [ ] **Plano gratuito pausa o projeto após ~1 semana sem uso.** Enquanto o app não estiver em uso diário, pode acontecer de novo (reativar pelo painel).
+
+### 3. Melhorias
+
+- [ ] **Testes automatizados.** Hoje não há nenhum; tudo foi testado manualmente contra a API.
+- [ ] **Limite de tentativas em serverless.** O contador fica em memória: na Vercel, cada instância conta separado, então a proteção é parcial. Solução definitiva: guardar o contador num armazenamento compartilhado (ex: Redis/Upstash).
+- [ ] **Menos consultas por rota.** Agendar faz ~6 consultas em sequência; algumas podem ser combinadas. Ganho pequeno agora que o banco está em São Paulo.
+- [ ] **Token em cookie httpOnly** em vez de `localStorage`: mais protegido contra XSS, mas exige proteção CSRF.
+- [ ] **Reativar agendamento cancelado pela tela.** O backend permite (e checa conflito), mas a agenda da administradora não tem o botão.
+- [ ] **Histórico do git:** o ID do projeto Supabase antigo está no commit `c366638` (repositório público). Sem a senha não dá acesso a nada, e o projeto vai ser desativado; não é preciso reescrever o histórico.
+
+---
+
+## Feito em 10/12/2026
+
+### Correções da revisão de 09/12
+
+- [x] **Fuso horário.** O horário do salão é fixo em -03:00 no backend (`src/common/local-time.ts`) e na exibição do frontend. Antes, em servidor UTC, 14:00 virava 11:00.
+- [x] **Cliente agendava em qualquer horário pela API.** Agora valida expediente (08h–18h), slots de 30 min e dias fechados.
+- [x] **Atendimento passava das 18h e não havia dias fechados.** O atendimento precisa terminar até 18h; o salão fecha domingo e segunda (`src/appointments/business-hours.ts`).
+- [x] **Duas reservas simultâneas no mesmo horário passavam.** Checagem e criação numa transação com advisory lock do Postgres. Testado: 8 pedidos simultâneos, 1 gravado.
+- [x] **Reativar agendamento cancelado ignorava conflito.**
+- [x] **Data inválida dava erro 500** em vez de 400.
+- [x] **`JWT_SECRET` dependia do Prisma carregar o `.env`.** Agora `src/config/env.ts` carrega e valida; a API não sobe se faltar variável.
+- [x] **CORS liberado para qualquer site.** Restrito a `CORS_ORIGINS`.
+- [x] **E-mail de cliente sem validação.**
+- [x] **`.env.example` com o ID real do Supabase.**
+- [x] **README desatualizado.** Reescrito com rotas, variáveis e segurança.
+
+### Segurança
+
+- [x] **Hash da senha vazava nas respostas da API**, inclusive para a própria cliente no navegador.
+- [x] **Login único.** A tela não pede mais "cliente ou admin"; a administradora é identificada pelo e-mail do `.env`, que também fica bloqueado no cadastro de clientes.
+- [x] **Limite de tentativas:** 5 por minuto em login e cadastro; 120 por minuto no geral.
+- [x] **Mesma mensagem e tempo de resposta** para e-mail inexistente e senha errada.
+- [x] **Tamanho máximo em todos os campos de texto**; senha mínima de 8 caracteres; token de 7 dias.
+- [x] **Cabeçalhos HTTP de segurança** (`helmet`).
+- [x] **Token sem papel válido é recusado** (antes, token sem papel virava admin).
+- [x] **SQL injection:** verificado, sem risco (tudo passa pelo Prisma com parâmetros).
+- [x] **Rotas sem login:** verificado; só login e cadastro são públicas, e uma cliente não acessa dados de outra.
+- [x] **Banco:** RLS ativo em todas as tabelas e permissões dos papéis públicos do Supabase (`anon`, `authenticated`) revogadas, inclusive para tabelas futuras.
+
+### Código e banco em inglês
+
+- [x] **Código:** funções, variáveis, arquivos, pastas, rotas e campos da API em inglês. Comentários e textos de tela continuam em português.
+  - Serviço → `Treatment`, Cliente → `Client`, Agendamento → `Appointment`, Bloqueio → `TimeBlock`, master → `admin`.
+- [x] **Banco:** tabelas e colunas com os mesmos nomes do código. Migrations recomeçadas em `20261210000000_init` (banco de teste zerado, backup feito antes).
+- [x] **Preços em `DECIMAL(10,2)`** em vez de `Float`; no máximo 2 casas decimais.
+- [x] **Índices** em `Appointment(startsAt)`, `Appointment(clientId)` e `TimeBlock(startsAt, endsAt)`.
+
+### Redundâncias removidas e bugs encontrados no caminho
+
+- [x] Criação de agendamento (admin e cliente) unificada; funções de horário (`overlaps`, `addMinutes`) num lugar só.
+- [x] Login e cadastro de cliente compartilham a criação da sessão.
+- [x] Busca e listagem de clientes unificadas. **Bug corrigido:** o indicador "possui login" sumia na busca.
+- [x] Frontend: formatação de data, hora e preço, mensagens de erro, sessão, layout das abas e estilos de login/cadastro centralizados.
+- [x] **Bug corrigido:** a mensagem "E-mail ou senha inválidos" nunca aparecia (a página recarregava em qualquer 401).
+- [x] **Bug corrigido:** preços apareciam como "R$ 150.00"; agora "R$ 150,00".
+- [x] **Bug corrigido:** reservas simultâneas davam erro 500 por timeout; agora fila maior e mensagem clara.
+- [x] Busca de clientes espera a pessoa parar de digitar.
+
+### Infraestrutura
+
+- [x] **Supabase movido para São Paulo** (`sa-east-1`), num projeto novo. Telas passaram de 1,5–3 s para menos de 0,2 s.
+- [x] **Docker para testes locais:** `docker compose up -d --build` na raiz (front em http://localhost:5173, API em http://localhost:3000, banco do `backend/.env`). O container não aplica migrations sozinho.
+
+---
+
+## Decisões tomadas
+
+| Tema | Decisão |
+|---|---|
+| Nomes | Código e banco em inglês; comentários e textos de tela em pt-BR |
+| Credenciais da admin | Ficam em variáveis de ambiente (`.env` local, painel da Vercel em produção) |
+| Banco para testes | Sempre o Supabase, sem banco local; limpar os dados de teste antes do deploy |
+| Dados de teste | Prefixo `[TESTE]` no nome e e-mails `@teste.invalid` |
+| Data API do Supabase | Ligada por enquanto, protegida por RLS + permissões revogadas |
+| Expediente | 08h–18h, slots de 30 min, fechado domingo e segunda; a admin pode encaixar fora do horário |
