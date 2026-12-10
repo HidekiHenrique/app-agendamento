@@ -97,7 +97,8 @@ fechado domingo e segunda) ficam em `src/appointments/business-hours.ts`.
 - Reservas serializadas com advisory lock do Postgres: dois agendamentos no
   mesmo horário nunca passam juntos.
 - `helmet` (cabeçalhos HTTP de segurança) e CORS restrito ao frontend.
-- RLS ativo no Supabase (ver "Banco de dados").
+- RLS ativo no Supabase e permissões dos papéis públicos (`anon`, `authenticated`)
+  revogadas, inclusive para tabelas futuras (migration `revoke_public_roles`).
 
 ## Estrutura
 
