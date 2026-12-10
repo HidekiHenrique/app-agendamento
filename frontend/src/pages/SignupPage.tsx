@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { BrandHeader } from '../components/BrandHeader';
 import { authLayout } from '../styles/authLayout';
 import { errorMessage } from '../utils/errors';
+import { isValidOptionalPhone, PHONE_MESSAGE } from '../utils/phone';
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -28,6 +29,11 @@ export function SignupPage({ onGoToLogin }: { onGoToLogin: () => void }) {
 
     if (password !== confirmPassword) {
       setError('As senhas digitadas não coincidem.');
+      return;
+    }
+
+    if (!isValidOptionalPhone(phone)) {
+      setError(PHONE_MESSAGE);
       return;
     }
 

@@ -1,17 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { appointmentsApi, clientsApi, timeBlocksApi, treatmentsApi } from '../api/resources';
+import { appointmentsApi, timeBlocksApi, treatmentsApi } from '../api/resources';
 import type { Appointment, Client, TimeBlock, Treatment } from '../api/types';
 import { errorMessage } from '../utils/errors';
 import { formatCalendarDate, formatPrice, formatTime, todayISO } from '../utils/format';
 import { STATUS_LABEL } from '../utils/status';
+import { confirmationMessage, formatPhone, whatsappLink } from '../utils/phone';
+import { ClientPicker } from '../components/ClientPicker';
 
 /** Agenda do dia (visão da administradora). */
 export function SchedulePage() {
   const [date, setDate] = useState(todayISO());
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [timeBlocks, setTimeBlocks] = useState<TimeBlock[]>([]);
-  const [clients, setClients] = useState<Client[]>([]);
   const [treatments, setTreatments] = useState<Treatment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -20,14 +21,19 @@ export function SchedulePage() {
 
   useEffect(() => {
     treatmentsApi.list().then(setTreatments).catch(() => {});
-    clientsApi.list().then(setClients).catch(() => {});
   }, []);
 
   useEffect(() => {
     loadSchedule();
   }, [date]);
 
+  // Conta as cargas: se a data mudar enquanto uma busca está em andamento,
+  // a resposta antiga é descartada (senão a lista de outro dia sobrescreveria
+  // a do dia escolhido).
+  const loadCount = useRef(0);
+
   async function loadSchedule() {
+    const current = ++loadCount.current;
     setLoading(true);
     setError('');
     try {
@@ -35,12 +41,14 @@ export function SchedulePage() {
         appointmentsApi.listByDay(date),
         timeBlocksApi.list(date),
       ]);
+      if (current !== loadCount.current) return;
       setAppointments(appointmentList);
       setTimeBlocks(blockList);
     } catch (err) {
+      if (current !== loadCount.current) return;
       setError(errorMessage(err, 'Erro ao carregar agenda do dia.'));
     } finally {
-      setLoading(false);
+      if (current === loadCount.current) setLoading(false);
     }
   }
 
@@ -134,7 +142,6 @@ export function SchedulePage() {
       {showAppointmentForm && (
         <NewAppointmentForm
           date={date}
-          clients={clients}
           treatments={treatments}
           onCreated={() => {
             setShowAppointmentForm(false);
@@ -204,9 +211,10 @@ export function SchedulePage() {
                   <h4 style={styles.clientName}>{appointment.client?.name || 'Cliente'}</h4>
                   {appointment.client?.phone && (
                     <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
-                      ({appointment.client.phone})
+                      {formatPhone(appointment.client.phone)}
                     </span>
                   )}
+                  {appointment.status === 'scheduled' && <WhatsAppButton appointment={appointment} />}
                 </div>
                 <div style={styles.treatmentInfo}>
                   <span style={{ color: 'var(--color-primary)', fontWeight: 500 }}>{appointment.treatment.name}</span>
@@ -234,6 +242,55 @@ export function SchedulePage() {
         ))}
       </div>
     </div>
+  );
+}
+
+/** Abre o WhatsApp da cliente com a mensagem de confirmação já escrita. */
+function WhatsAppButton({ appointment }: { appointment: Appointment }) {
+  const name = appointment.client?.name ?? '';
+  const link = whatsappLink(appointment.client?.phone, confirmationMessage(name, appointment.startsAt));
+
+  if (!link) {
+    return (
+      <span
+        title="Cliente sem telefone válido: corrija na aba Clientes"
+        aria-label="WhatsApp indisponível: cliente sem telefone válido"
+        style={{ ...styles.whatsappButton, ...styles.whatsappDisabled }}
+      >
+        <WhatsAppIcon />
+      </span>
+    );
+  }
+
+  return (
+    <a
+      href={link}
+      target="_blank"
+      rel="noopener noreferrer"
+      title="Confirmar horário pelo WhatsApp"
+      aria-label={`Confirmar horário de ${name} pelo WhatsApp`}
+      style={styles.whatsappButton}
+    >
+      <WhatsAppIcon />
+    </a>
+  );
+}
+
+/** Balão de conversa com telefone (ícone simples, sem depender de biblioteca). */
+function WhatsAppIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M12 2.5a9.5 9.5 0 0 0-8.2 14.3L2.5 21.5l4.8-1.3A9.5 9.5 0 1 0 12 2.5Z"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M8.6 7.6c.2-.4.5-.4.8-.4h.5c.2 0 .4.1.5.4l.7 1.7c.1.2 0 .5-.1.7l-.5.6c-.1.2-.1.4 0 .6.6 1.1 1.5 2 2.6 2.6.2.1.4.1.6 0l.6-.5c.2-.2.5-.2.7-.1l1.7.7c.3.1.4.3.4.5v.5c0 .3 0 .6-.4.8-.5.3-1.2.5-1.9.4-3-.5-5.6-3.1-6.1-6.1-.1-.7.1-1.4.4-1.9Z"
+        fill="currentColor"
+      />
+    </svg>
   );
 }
 
@@ -321,18 +378,16 @@ function NewTimeBlockForm({
 
 function NewAppointmentForm({
   date,
-  clients,
   treatments,
   onCreated,
   onCancel,
 }: {
   date: string;
-  clients: Client[];
   treatments: Treatment[];
   onCreated: () => void;
   onCancel: () => void;
 }) {
-  const [clientId, setClientId] = useState('');
+  const [client, setClient] = useState<Client | null>(null);
   const [treatmentId, setTreatmentId] = useState('');
   const [time, setTime] = useState('09:00');
   const [error, setError] = useState('');
@@ -341,10 +396,14 @@ function NewAppointmentForm({
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError('');
+    if (!client) {
+      setError('Busque e selecione a cliente.');
+      return;
+    }
     setSaving(true);
     try {
       await appointmentsApi.create({
-        clientId: Number(clientId),
+        clientId: client.id,
         treatmentId: Number(treatmentId),
         startsAt: `${date}T${time}:00`,
       });
@@ -368,14 +427,7 @@ function NewAppointmentForm({
       <div style={styles.formRow}>
         <div className="input-group" style={{ flex: '2 1 200px', margin: 0 }}>
           <label className="input-label">Cliente</label>
-          <select value={clientId} onChange={(e) => setClientId(e.target.value)} required className="input-field">
-            <option value="">Selecione a cliente...</option>
-            {clients.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} {c.phone ? `(${c.phone})` : ''}
-              </option>
-            ))}
-          </select>
+          <ClientPicker selected={client} onSelect={setClient} />
         </div>
 
         <div className="input-group" style={{ flex: '2 1 200px', margin: 0 }}>
@@ -545,6 +597,22 @@ const styles = {
     display: 'flex',
     gap: '0.4rem',
     alignItems: 'center',
+  },
+  whatsappButton: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '28px',
+    height: '28px',
+    borderRadius: '50%',
+    background: '#25D366',
+    color: '#FFFFFF',
+    textDecoration: 'none',
+  },
+  whatsappDisabled: {
+    background: 'var(--color-border)',
+    color: 'var(--color-text-light)',
+    cursor: 'not-allowed',
   },
   completeButton: {
     padding: '0.4rem 0.8rem',

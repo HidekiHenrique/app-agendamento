@@ -11,6 +11,9 @@ import type {
 
 type TreatmentInput = { name: string; durationMin: number; price: number };
 
+/** Na edição, null apaga o campo opcional. */
+type ClientInput = { name: string; phone?: string | null; email?: string | null; notes?: string | null };
+
 const query = (params: Record<string, string | number | undefined>) => {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
@@ -32,8 +35,9 @@ export const authApi = {
 export const clientsApi = {
   list: (search?: string) => api.get<Client[]>(`/clients${query({ search })}`),
 
-  create: (data: { name: string; phone?: string; email?: string; notes?: string }) =>
-    api.post<Client>('/clients', data),
+  create: (data: ClientInput) => api.post<Client>('/clients', data),
+
+  update: (id: number, data: Partial<ClientInput>) => api.patch<Client>(`/clients/${id}`, data),
 
   setCredentials: (id: number, data: { email: string; password: string }) =>
     api.patch<{ message: string; email: string }>(`/clients/${id}/credentials`, data),

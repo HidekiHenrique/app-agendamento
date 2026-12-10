@@ -1,4 +1,5 @@
 import { IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsBrazilianPhone } from '../../common/phone';
 
 export class CreateClientDto {
   @IsString()
@@ -6,10 +7,8 @@ export class CreateClientDto {
   @MaxLength(100)
   name: string;
 
-  @IsOptional()
-  @IsString()
-  @MaxLength(30)
-  phone?: string;
+  @IsBrazilianPhone()
+  phone?: string | null;
 
   @IsOptional()
   @IsEmail({}, { message: 'Informe um e-mail válido.' })

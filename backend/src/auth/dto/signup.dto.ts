@@ -1,4 +1,5 @@
-import { IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import { IsBrazilianPhone } from '../../common/phone';
 import { IsNewPassword } from './password.rules';
 
 export class SignupDto {
@@ -14,8 +15,6 @@ export class SignupDto {
   @IsNewPassword()
   password: string;
 
-  @IsOptional()
-  @IsString()
-  @MaxLength(30)
-  phone?: string;
+  @IsBrazilianPhone()
+  phone?: string | null;
 }

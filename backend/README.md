@@ -88,6 +88,7 @@ Todas exigem `Authorization: Bearer <token>`, exceto as de `/auth`.
 | DELETE | `/treatments/:id` | admin | Desativa (soft delete) |
 | GET | `/clients?search=Maria` | admin | Lista/busca clientes |
 | POST | `/clients` | admin | Cadastra `{ name, phone?, email?, notes? }` |
+| PATCH | `/clients/:id` | admin | Edita `{ name?, phone?, email?, notes? }`; `null` ou `""` apaga o campo (e-mail não pode ficar vazio se a cliente tem login) |
 | PATCH | `/clients/:id/credentials` | admin | Define login `{ email, password }` |
 | GET | `/appointments/available-slots?treatmentId=1&date=2026-12-11` | todos | Horários livres |
 | GET | `/appointments?date=2026-12-11` | admin | Agenda do dia |
@@ -103,6 +104,11 @@ Todas exigem `Authorization: Bearer <token>`, exceto as de `/auth`.
 Datas/horas sem fuso (ex: `2026-12-11T14:00:00`) são interpretadas no
 horário de Brasília. As regras de expediente (08h–18h, slots de 30 min,
 fechado domingo e segunda) ficam em `src/appointments/business-hours.ts`.
+
+Telefones são aceitos em qualquer formato com DDD (`(11) 98765-4321`,
+`+55 11 98765-4321`) e guardados só com dígitos, sem o 55 (`11987654321`).
+A regra fica em `src/common/phone.ts`; o frontend usa a mesma em
+`src/utils/phone.ts` para formatar e montar o link do WhatsApp.
 
 ## Segurança
 
@@ -125,7 +131,7 @@ src/
   main.ts           -> servidor local/Docker (app.listen)
   serverless.ts     -> entrada na Vercel (app reaproveitado entre requisições)
   config/env.ts     -> carrega e valida o .env
-  common/           -> fuso horário, e-mail, campos públicos do cliente
+  common/           -> fuso horário, e-mail, telefone, campos públicos do cliente
   prisma/           -> conexão com o banco
   auth/             -> login, cadastro, JWT, papéis (admin/client)
   clients/          -> clientes
