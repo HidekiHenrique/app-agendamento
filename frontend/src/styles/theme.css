@@ -29,17 +29,17 @@
   --color-border-focus: #C00000;
 
   /* Badges de Status (Suaves e Harmoniosas) */
-  --badge-agendado-bg: #F0FDF4;
-  --badge-agendado-text: #166534;
-  --badge-agendado-border: #DCFCE7;
+  --badge-scheduled-bg: #F0FDF4;
+  --badge-scheduled-text: #166534;
+  --badge-scheduled-border: #DCFCE7;
 
-  --badge-concluido-bg: #FDF2F2;
-  --badge-concluido-text: #8B0000;
-  --badge-concluido-border: #F9DADA;
+  --badge-completed-bg: #FDF2F2;
+  --badge-completed-text: #8B0000;
+  --badge-completed-border: #F9DADA;
 
-  --badge-cancelado-bg: #F4F4F5;
-  --badge-cancelado-text: #71717A;
-  --badge-cancelado-border: #E4E4E7;
+  --badge-canceled-bg: #F4F4F5;
+  --badge-canceled-text: #71717A;
+  --badge-canceled-border: #E4E4E7;
 
   /* Tipografia */
   --font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -232,22 +232,22 @@ p {
   border-radius: var(--radius-full);
 }
 
-.badge-agendado {
-  background-color: var(--badge-agendado-bg);
-  color: var(--badge-agendado-text);
-  border: 1px solid var(--badge-agendado-border);
+.badge-scheduled {
+  background-color: var(--badge-scheduled-bg);
+  color: var(--badge-scheduled-text);
+  border: 1px solid var(--badge-scheduled-border);
 }
 
-.badge-concluido {
-  background-color: var(--badge-concluido-bg);
-  color: var(--badge-concluido-text);
-  border: 1px solid var(--badge-concluido-border);
+.badge-completed {
+  background-color: var(--badge-completed-bg);
+  color: var(--badge-completed-text);
+  border: 1px solid var(--badge-completed-border);
 }
 
-.badge-cancelado {
-  background-color: var(--badge-cancelado-bg);
-  color: var(--badge-cancelado-text);
-  border: 1px solid var(--badge-cancelado-border);
+.badge-canceled {
+  background-color: var(--badge-canceled-bg);
+  color: var(--badge-canceled-text);
+  border: 1px solid var(--badge-canceled-border);
 }
 
 /* Alertas & Mensagens de Feedback */

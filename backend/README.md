@@ -1,89 +1,117 @@
 # Agenda Backend (NestJS + Prisma + Supabase)
 
-Backend do app de agendamento pra depilação/massagem. Uso pessoal (só sua
-mãe usa), então não tem autenticação de múltiplos usuários - é só a API
-gerenciando clientes, serviços e agendamentos.
+API do app de agendamento do Espaço Selma Sanches. Dois perfis:
 
-## 1. Criar o projeto no Supabase
+- **admin** — a profissional: gerencia agenda, serviços, clientes e bloqueios.
+- **client** — a cliente: agenda e cancela os próprios horários.
 
-1. Crie uma conta em https://supabase.com e um novo projeto (grátis).
-2. Vá em **Project Settings > Database**.
-3. Copie duas connection strings:
-   - **Connection pooling** (modo "Transaction", porta `6543`) → vai no `DATABASE_URL`
-   - **Connection string** direta (porta `5432`) → vai no `DIRECT_URL`
+O login é único (`POST /auth/login`): o backend identifica a administradora
+pelo e-mail configurado no `.env`; os demais e-mails são procurados entre as
+clientes.
 
-## 2. Configurar o `.env`
+## Configuração
 
-Edite o arquivo `.env` e cole suas strings reais no lugar dos placeholders:
+Copie `.env.example` para `.env` e preencha:
 
+| Variável | O que é |
+|---|---|
+| `DATABASE_URL` | Connection string do Supabase **pooled** (porta 6543, `?pgbouncer=true`) |
+| `DIRECT_URL` | Connection string **direta** (porta 5432), usada pelas migrations |
+| `JWT_SECRET` | Segredo dos tokens, mínimo 32 caracteres aleatórios |
+| `ADMIN_EMAIL` | E-mail de login da administradora |
+| `ADMIN_PASSWORD_HASH` | Hash bcrypt da senha da administradora |
+| `CORS_ORIGINS` | Endereço(s) do frontend, separados por vírgula |
+| `PORT` | Porta da API (padrão 3000) |
+
+Para gerar o hash da senha:
+
+```bash
+node -e "console.log(require('bcrypt').hashSync('SUA_SENHA', 10))"
 ```
-DATABASE_URL="postgresql://postgres.xxxx:SUA_SENHA@aws-0-sa-east-1.pooler.supabase.com:6543/postgres?pgbouncer=true"
-DIRECT_URL="postgresql://postgres.xxxx:SUA_SENHA@aws-0-sa-east-1.pooler.supabase.com:5432/postgres"
-```
 
-A senha é a que você definiu ao criar o projeto no Supabase (ou pode
-resetar em Project Settings > Database > Reset Database Password).
+A API se recusa a subir se faltar alguma variável obrigatória.
 
-## 3. Instalar dependências e criar as tabelas
+## Rodar
 
 ```bash
 npm install
-npx prisma migrate dev --name init
+npx prisma migrate deploy   # aplica migrations pendentes no banco
+npm run start:dev           # desenvolvimento (recarrega sozinho)
 ```
 
-Esse comando lê o `prisma/schema.prisma` e cria as tabelas `Cliente`,
-`Servico` e `Agendamento` direto no seu banco Supabase - você pode
-inclusive ver elas aparecerem em **Table Editor** no painel do Supabase
-depois de rodar.
-
-## 4. Rodar a API
+Ou, da raiz do repositório, com Docker (front em http://localhost:5173,
+API em http://localhost:3000, usando o banco do `backend/.env`):
 
 ```bash
-npm run build
-npm start
+docker compose up -d --build
 ```
 
-Ou em modo desenvolvimento (recarrega sozinho):
+## Banco de dados
 
-```bash
-npm run start:dev
-```
+Tabelas e colunas têm os mesmos nomes do código (`Client`, `Treatment`,
+`Appointment`, `TimeBlock`; `startsAt`, `durationMin`...). Em SQL escrito à
+mão, use aspas: `SELECT * FROM "Appointment" WHERE "startsAt" > now()`.
 
-API sobe em `http://localhost:3000`.
+- Valores em dinheiro são `DECIMAL(10,2)`; a API os devolve como texto
+  (`"price": "150.5"`) para não perder precisão.
+- RLS está ativo em todas as tabelas, sem políticas: a API REST automática do
+  Supabase não acessa nada. O backend conecta como `postgres` e não é afetado.
+- O histórico de migrations foi recomeçado em 10/12/2026 (`20261210000000_init`).
 
 ## Rotas
 
-| Método | Rota                        | O que faz                                   |
-|--------|------------------------------|----------------------------------------------|
-| GET    | `/clientes?busca=Maria`     | Lista/busca clientes                          |
-| POST   | `/clientes`                 | Cria cliente `{ nome, telefone?, observacoes? }` |
-| GET    | `/servicos`                 | Lista serviços ativos                         |
-| POST   | `/servicos`                 | Cria serviço `{ nome, duracaoMin, preco }`   |
-| DELETE | `/servicos/:id`              | Desativa serviço (soft delete)                |
-| GET    | `/agendamentos?data=2026-07-28` | Lista agenda do dia                       |
-| POST   | `/agendamentos`             | Cria agendamento `{ clienteId, servicoId, dataHora, observacoes? }` |
-| PATCH  | `/agendamentos/:id/status`   | Atualiza status `{ status: "concluido" }`    |
+Todas exigem `Authorization: Bearer <token>`, exceto as de `/auth`.
 
-O `POST /agendamentos` já bloqueia com erro 400 se o horário conflitar com
-outro agendamento existente (calculado a partir da duração do serviço).
+| Método | Rota | Perfil | O que faz |
+|---|---|---|---|
+| POST | `/auth/login` | público | Login único `{ email, password }` |
+| POST | `/auth/signup` | público | Autocadastro de cliente `{ name, email, password, phone? }` |
+| GET | `/treatments` | todos | Serviços ativos |
+| POST | `/treatments` | admin | Cria `{ name, durationMin, price }` |
+| PATCH | `/treatments/:id` | admin | Edita (parcial) |
+| DELETE | `/treatments/:id` | admin | Desativa (soft delete) |
+| GET | `/clients?search=Maria` | admin | Lista/busca clientes |
+| POST | `/clients` | admin | Cadastra `{ name, phone?, email?, notes? }` |
+| PATCH | `/clients/:id/credentials` | admin | Define login `{ email, password }` |
+| GET | `/appointments/available-slots?treatmentId=1&date=2026-12-11` | todos | Horários livres |
+| GET | `/appointments?date=2026-12-11` | admin | Agenda do dia |
+| POST | `/appointments` | admin | Agenda `{ clientId, treatmentId, startsAt, notes? }` |
+| PATCH | `/appointments/:id/status` | admin | `{ status: "scheduled" \| "completed" \| "canceled" }` |
+| GET | `/appointments/me` | client | Meus agendamentos |
+| POST | `/appointments/me` | client | Agenda `{ treatmentId, startsAt, notes? }` |
+| PATCH | `/appointments/me/:id/cancel` | client | Cancela um agendamento futuro |
+| GET | `/time-blocks?date=2026-12-11` | admin | Bloqueios do dia |
+| POST | `/time-blocks` | admin | Bloqueia `{ startsAt, endsAt, reason? }` |
+| DELETE | `/time-blocks/:id` | admin | Remove bloqueio |
+
+Datas/horas sem fuso (ex: `2026-12-11T14:00:00`) são interpretadas no
+horário de Brasília. As regras de expediente (08h–18h, slots de 30 min,
+fechado domingo e segunda) ficam em `src/appointments/business-hours.ts`.
+
+## Segurança
+
+- Senhas com bcrypt; o hash nunca sai nas respostas da API.
+- Login e cadastro limitados a 5 tentativas por minuto por IP; demais rotas a 120.
+- Mesma mensagem de erro para e-mail inexistente e senha errada.
+- Validação de todos os campos (tamanho máximo, formato) e rejeição de campos extras.
+- Reservas serializadas com advisory lock do Postgres: dois agendamentos no
+  mesmo horário nunca passam juntos.
+- `helmet` (cabeçalhos HTTP de segurança) e CORS restrito ao frontend.
+- RLS ativo no Supabase e permissões dos papéis públicos (`anon`, `authenticated`)
+  revogadas, inclusive para tabelas futuras (migration `revoke_public_roles`).
 
 ## Estrutura
 
 ```
 src/
-  prisma/           -> conexão com o banco (equivalente ao seu PDO)
-  clientes/         -> CRUD de clientes
-  servicos/         -> CRUD de serviços (depilação, massagem, etc + duração/preço)
-  agendamentos/     -> a agenda em si, com checagem de conflito de horário
+  config/env.ts     -> carrega e valida o .env
+  common/           -> fuso horário, e-mail, campos públicos do cliente
+  prisma/           -> conexão com o banco
+  auth/             -> login, cadastro, JWT, papéis (admin/client)
+  clients/          -> clientes
+  treatments/       -> serviços (procedimentos, duração, preço)
+  appointments/     -> agenda, horários livres, regras de expediente
+  time-blocks/      -> bloqueios de horário da profissional
 prisma/
-  schema.prisma     -> definição das tabelas (equivalente aos CREATE TABLE)
+  schema.prisma     -> definição das tabelas
 ```
-
-## Próximos passos
-
-1. Rodar o `prisma migrate dev` de verdade contra seu Supabase (não deu
-   pra testar aqui no sandbox porque a rede é restrita - o download do
-   engine do Prisma foi bloqueado, mas na sua máquina funciona normal).
-2. Cadastrar uns serviços iniciais (`POST /servicos`) pra já ter algo pra
-   testar a agenda.
-3. Construir o front em React consumindo essa API.

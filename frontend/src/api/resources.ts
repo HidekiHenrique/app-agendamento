@@ -1,81 +1,83 @@
 import { api } from './client';
-import type { Agendamento, BloqueioAgenda, Cliente, HorariosDisponiveis, Servico, Usuario } from './types';
+import type {
+  Appointment,
+  AppointmentStatus,
+  AvailableSlots,
+  Client,
+  Session,
+  TimeBlock,
+  Treatment,
+} from './types';
+
+type TreatmentInput = { name: string; durationMin: number; price: number };
+
+const query = (params: Record<string, string | number | undefined>) => {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== '') search.set(key, String(value));
+  }
+  const text = search.toString();
+  return text ? `?${text}` : '';
+};
 
 export const authApi = {
-  loginMaster: (email: string, senha: string) =>
-    api.post<{ access_token: string; user: Usuario }>('/auth/login', { email, senha }),
+  /** Login único: o backend descobre se é administradora ou cliente. */
+  login: (email: string, password: string) =>
+    api.post<Session>('/auth/login', { email, password }),
 
-  loginCliente: (email: string, senha: string) =>
-    api.post<{ access_token: string; user: Usuario }>('/auth/cliente/login', { email, senha }),
-
-  cadastrarCliente: (dados: { nome: string; email: string; senha: string; telefone?: string }) =>
-    api.post<{ access_token: string; user: Usuario }>('/auth/cliente/cadastro', dados),
+  signup: (data: { name: string; email: string; password: string; phone?: string }) =>
+    api.post<Session>('/auth/signup', data),
 };
 
-export const clientesApi = {
-  listar: (busca?: string) =>
-    api.get<Cliente[]>(`/clientes${busca ? `?busca=${encodeURIComponent(busca)}` : ''}`),
+export const clientsApi = {
+  list: (search?: string) => api.get<Client[]>(`/clients${query({ search })}`),
 
-  criar: (dados: { nome: string; telefone?: string; email?: string; observacoes?: string }) =>
-    api.post<Cliente>('/clientes', dados),
+  create: (data: { name: string; phone?: string; email?: string; notes?: string }) =>
+    api.post<Client>('/clients', data),
 
-  definirCredenciais: (id: number, dados: { email: string; senha: string }) =>
-    api.patch<{ message: string; email: string }>(`/clientes/${id}/credenciais`, dados),
+  setCredentials: (id: number, data: { email: string; password: string }) =>
+    api.patch<{ message: string; email: string }>(`/clients/${id}/credentials`, data),
 };
 
-export const servicosApi = {
-  listar: () => api.get<Servico[]>('/servicos'),
+export const treatmentsApi = {
+  list: () => api.get<Treatment[]>('/treatments'),
 
-  criar: (dados: { nome: string; duracaoMin: number; preco: number }) =>
-    api.post<Servico>('/servicos', dados),
+  create: (data: TreatmentInput) => api.post<Treatment>('/treatments', data),
 
-  atualizar: (id: number, dados: Partial<{ nome: string; duracaoMin: number; preco: number }>) =>
-    api.patch<Servico>(`/servicos/${id}`, dados),
+  update: (id: number, data: Partial<TreatmentInput>) =>
+    api.patch<Treatment>(`/treatments/${id}`, data),
 
-  desativar: (id: number) =>
-    api.delete<Servico>(`/servicos/${id}`),
+  deactivate: (id: number) => api.delete<Treatment>(`/treatments/${id}`),
 };
 
-export const bloqueiosApi = {
-  listar: (data?: string) =>
-    api.get<BloqueioAgenda[]>(`/bloqueios${data ? `?data=${data}` : ''}`),
+export const timeBlocksApi = {
+  list: (date?: string) => api.get<TimeBlock[]>(`/time-blocks${query({ date })}`),
 
-  criar: (dados: { inicio: string; fim: string; motivo?: string }) =>
-    api.post<BloqueioAgenda>('/bloqueios', dados),
+  create: (data: { startsAt: string; endsAt: string; reason?: string }) =>
+    api.post<TimeBlock>('/time-blocks', data),
 
-  remover: (id: number) =>
-    api.delete<BloqueioAgenda>(`/bloqueios/${id}`),
+  remove: (id: number) => api.delete<TimeBlock>(`/time-blocks/${id}`),
 };
 
-export const agendamentosApi = {
-  // Rotas da Master
-  listarPorDia: (data: string) =>
-    api.get<Agendamento[]>(`/agendamentos?data=${data}`),
+export const appointmentsApi = {
+  // Administradora
+  listByDay: (date: string) => api.get<Appointment[]>(`/appointments${query({ date })}`),
 
-  criar: (dados: {
-    clienteId: number;
-    servicoId: number;
-    dataHora: string;
-    observacoes?: string;
-  }) => api.post<Agendamento>('/agendamentos', dados),
+  create: (data: { clientId: number; treatmentId: number; startsAt: string; notes?: string }) =>
+    api.post<Appointment>('/appointments', data),
 
-  atualizarStatus: (id: number, status: string) =>
-    api.patch<Agendamento>(`/agendamentos/${id}/status`, { status }),
+  updateStatus: (id: number, status: AppointmentStatus) =>
+    api.patch<Appointment>(`/appointments/${id}/status`, { status }),
 
-  // Rotas do Cliente
-  listarMeus: () =>
-    api.get<Agendamento[]>('/agendamentos/meus'),
+  // Cliente
+  listMine: () => api.get<Appointment[]>('/appointments/me'),
 
-  criarCliente: (dados: {
-    servicoId: number;
-    dataHora: string;
-    observacoes?: string;
-  }) => api.post<Agendamento>('/agendamentos/cliente', dados),
+  createMine: (data: { treatmentId: number; startsAt: string; notes?: string }) =>
+    api.post<Appointment>('/appointments/me', data),
 
-  cancelarCliente: (id: number) =>
-    api.patch<Agendamento>(`/agendamentos/${id}/cancelar-cliente`, {}),
+  cancelMine: (id: number) => api.patch<Appointment>(`/appointments/me/${id}/cancel`, {}),
 
-  // Consulta de disponibilidade
-  obterHorariosDisponiveis: (servicoId: number, data: string) =>
-    api.get<HorariosDisponiveis>(`/agendamentos/horarios-disponiveis?servicoId=${servicoId}&data=${data}`),
+  // Disponibilidade
+  getAvailableSlots: (treatmentId: number, date: string) =>
+    api.get<AvailableSlots>(`/appointments/available-slots${query({ treatmentId, date })}`),
 };

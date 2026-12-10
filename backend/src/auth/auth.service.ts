@@ -1,10 +1,15 @@
-import { BadRequestException, ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import * as bcrypt from 'bcrypt';
+import { Client } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { env } from '../config/env';
+import { isAdminEmail, normalizeEmail } from '../common/email';
+import { AuthUser } from './auth-user';
+import { hashPassword, verifyPassword } from './password';
 import { LoginDto } from './dto/login.dto';
-import { CadastroClienteDto } from './dto/cadastro-cliente.dto';
-import { LoginClienteDto } from './dto/login-cliente.dto';
+import { SignupDto } from './dto/signup.dto';
+
+const INVALID_CREDENTIALS = 'E-mail ou senha inválidos.';
 
 @Injectable()
 export class AuthService {
@@ -14,51 +19,36 @@ export class AuthService {
   ) {}
 
   /**
-   * Login da Administradora (Master)
-   * Credenciais no .env
+   * Login único: o papel (admin ou cliente) é descoberto pelo e-mail.
+   * A administradora tem as credenciais no .env; clientes ficam no banco.
+   * Toda falha devolve a mesma mensagem, para não revelar se o e-mail existe.
    */
-  async login(dados: LoginDto) {
-    const emailEsperado = process.env.MASTER_USER_EMAIL;
-    const hashEsperado = process.env.MASTER_USER_PASSWORD_HASH;
-
-    if (!emailEsperado || !hashEsperado) {
-      throw new UnauthorizedException('Usuário mestre não configurado no servidor.');
+  async login({ email, password }: LoginDto) {
+    if (isAdminEmail(email)) {
+      if (!(await verifyPassword(password, env.ADMIN_PASSWORD_HASH))) {
+        throw new UnauthorizedException(INVALID_CREDENTIALS);
+      }
+      return this.createSession({ sub: 'admin', role: 'admin', email: env.ADMIN_EMAIL });
     }
 
-    const emailBate = dados.email.toLowerCase().trim() === emailEsperado.toLowerCase().trim();
-    const senhaBate = await bcrypt.compare(dados.senha, hashEsperado);
-
-    if (!emailBate || !senhaBate) {
-      throw new UnauthorizedException('Email ou senha inválidos.');
+    const client = await this.prisma.client.findUnique({ where: { email: normalizeEmail(email) } });
+    if (!(await verifyPassword(password, client?.passwordHash))) {
+      throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
-
-    const token = await this.jwtService.signAsync({
-      sub: 'master',
-      role: 'master',
-      email: emailEsperado,
-    });
-
-    return {
-      access_token: token,
-      user: {
-        role: 'master',
-        email: emailEsperado,
-      },
-    };
+    return this.createClientSession(client!);
   }
 
   /**
    * Autocadastro de cliente pelo site
    */
-  async cadastrarCliente(dados: CadastroClienteDto) {
-    const emailNormalizado = dados.email.toLowerCase().trim();
+  async signup(data: SignupDto) {
+    const email = normalizeEmail(data.email);
+    const existing = isAdminEmail(email)
+      ? { passwordHash: 'admin' }
+      : await this.prisma.client.findUnique({ where: { email } });
 
-    const clienteExistente = await this.prisma.cliente.findUnique({
-      where: { email: emailNormalizado },
-    });
-
-    if (clienteExistente) {
-      if (!clienteExistente.senhaHash) {
+    if (existing) {
+      if (!existing.passwordHash) {
         throw new ConflictException(
           'Este e-mail já foi pré-cadastrado no salão. Entre em contato com a profissional para vincular sua conta e definir sua senha.',
         );
@@ -66,76 +56,36 @@ export class AuthService {
       throw new ConflictException('Este e-mail já está cadastrado. Por favor, faça login.');
     }
 
-    const senhaHash = await bcrypt.hash(dados.senha, 10);
-
-    const novoCliente = await this.prisma.cliente.create({
+    const client = await this.prisma.client.create({
       data: {
-        nome: dados.nome.trim(),
-        email: emailNormalizado,
-        senhaHash,
-        telefone: dados.telefone?.trim() || null,
+        name: data.name.trim(),
+        email,
+        passwordHash: await hashPassword(data.password),
+        phone: data.phone?.trim() || null,
       },
     });
 
-    const token = await this.jwtService.signAsync({
-      sub: novoCliente.id,
-      role: 'cliente',
-      clienteId: novoCliente.id,
-      nome: novoCliente.nome,
-      email: novoCliente.email,
-    });
-
-    return {
-      access_token: token,
-      user: {
-        id: novoCliente.id,
-        nome: novoCliente.nome,
-        email: novoCliente.email,
-        role: 'cliente',
-      },
-    };
+    return this.createClientSession(client);
   }
 
-  /**
-   * Login do cliente com e-mail e senha
-   */
-  async loginCliente(dados: LoginClienteDto) {
-    const emailNormalizado = dados.email.toLowerCase().trim();
-
-    const cliente = await this.prisma.cliente.findUnique({
-      where: { email: emailNormalizado },
+  private createClientSession(client: Client) {
+    return this.createSession({
+      sub: client.id,
+      role: 'client',
+      clientId: client.id,
+      name: client.name,
+      email: client.email!,
     });
+  }
 
-    if (!cliente) {
-      throw new UnauthorizedException('E-mail ou senha inválidos.');
-    }
-
-    if (!cliente.senhaHash) {
-      throw new BadRequestException(
-        'Este cadastro ainda não possui senha de acesso à internet. Entre em contato com a profissional para ativar seu login.',
-      );
-    }
-
-    const senhaValida = await bcrypt.compare(dados.senha, cliente.senhaHash);
-    if (!senhaValida) {
-      throw new UnauthorizedException('E-mail ou senha inválidos.');
-    }
-
-    const token = await this.jwtService.signAsync({
-      sub: cliente.id,
-      role: 'cliente',
-      clienteId: cliente.id,
-      nome: cliente.nome,
-      email: cliente.email,
-    });
-
+  private async createSession(user: AuthUser) {
     return {
-      access_token: token,
+      accessToken: await this.jwtService.signAsync({ ...user }),
       user: {
-        id: cliente.id,
-        nome: cliente.nome,
-        email: cliente.email,
-        role: 'cliente',
+        id: user.clientId,
+        name: user.name,
+        email: user.email,
+        role: user.role,
       },
     };
   }
