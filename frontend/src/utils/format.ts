@@ -39,7 +39,7 @@ export function formatCalendarDate(isoDate: string, options: Intl.DateTimeFormat
   return new Date(`${isoDate}T12:00:00Z`).toLocaleDateString('pt-BR', { timeZone: 'UTC', ...options });
 }
 
-/** "R$ 150,00" */
-export function formatPrice(value: number): string {
-  return priceFormat.format(value);
+/** "R$ 150,00" — aceita o Decimal da API (texto) ou um número. */
+export function formatPrice(value: string | number): string {
+  return priceFormat.format(Number(value));
 }

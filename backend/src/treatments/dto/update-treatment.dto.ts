@@ -1,4 +1,4 @@
-import { IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, Max, MaxLength } from 'class-validator';
+import { IsInt, IsNumber, IsNotEmpty, IsOptional, IsPositive, IsString, Max, MaxLength } from 'class-validator';
 
 /**
  * Todos os campos são opcionais aqui porque é uma edição PARCIAL - dá pra
@@ -18,6 +18,7 @@ export class UpdateTreatmentDto {
   durationMin?: number;
 
   @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 }, { message: 'O valor deve ter no máximo 2 casas decimais.' })
   @IsPositive()
   @Max(100_000)
   price?: number;

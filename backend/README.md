@@ -48,10 +48,15 @@ docker compose up -d --build
 
 ## Banco de dados
 
-O código usa nomes em inglês (`Client`, `Treatment`, `Appointment`,
-`TimeBlock`), mas as tabelas e colunas no banco mantêm os nomes originais em
-português (`Cliente`, `Servico`, `Agendamento`, `BloqueioAgenda`). O
-`@@map`/`@map` do `prisma/schema.prisma` faz a tradução.
+Tabelas e colunas têm os mesmos nomes do código (`Client`, `Treatment`,
+`Appointment`, `TimeBlock`; `startsAt`, `durationMin`...). Em SQL escrito à
+mão, use aspas: `SELECT * FROM "Appointment" WHERE "startsAt" > now()`.
+
+- Valores em dinheiro são `DECIMAL(10,2)`; a API os devolve como texto
+  (`"price": "150.5"`) para não perder precisão.
+- RLS está ativo em todas as tabelas, sem políticas: a API REST automática do
+  Supabase não acessa nada. O backend conecta como `postgres` e não é afetado.
+- O histórico de migrations foi recomeçado em 10/12/2026 (`20261210000000_init`).
 
 ## Rotas
 
@@ -92,6 +97,7 @@ fechado domingo e segunda) ficam em `src/appointments/business-hours.ts`.
 - Reservas serializadas com advisory lock do Postgres: dois agendamentos no
   mesmo horário nunca passam juntos.
 - `helmet` (cabeçalhos HTTP de segurança) e CORS restrito ao frontend.
+- RLS ativo no Supabase (ver "Banco de dados").
 
 ## Estrutura
 

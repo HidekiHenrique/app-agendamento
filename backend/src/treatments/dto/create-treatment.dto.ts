@@ -1,4 +1,4 @@
-import { IsInt, IsNotEmpty, IsPositive, IsString, Max, MaxLength } from 'class-validator';
+import { IsInt, IsNumber, IsNotEmpty, IsPositive, IsString, Max, MaxLength } from 'class-validator';
 
 export class CreateTreatmentDto {
   @IsString()
@@ -11,6 +11,7 @@ export class CreateTreatmentDto {
   @Max(600)
   durationMin: number;
 
+  @IsNumber({ maxDecimalPlaces: 2 }, { message: 'O valor deve ter no máximo 2 casas decimais.' })
   @IsPositive()
   @Max(100_000)
   price: number;

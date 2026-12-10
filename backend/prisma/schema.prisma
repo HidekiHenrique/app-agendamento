@@ -1,10 +1,6 @@
 // Schema do Prisma - isso substitui os CREATE TABLE que você escreveria
 // direto no MySQL/phpMyAdmin. O Prisma lê esse arquivo e sabe gerar
 // código TypeScript já tipado pra cada tabela.
-//
-// Os nomes no código são em inglês, mas as tabelas e colunas no banco
-// continuam com os nomes originais em português: @@map / @map fazem a
-// tradução. Assim não foi preciso nenhuma migration para renomear.
 
 generator client {
   provider = "prisma-client-js"
@@ -21,62 +17,60 @@ datasource db {
 
 model Client {
   id           Int           @id @default(autoincrement())
-  name         String        @map("nome")
+  name         String
   email        String?       @unique
-  passwordHash String?       @map("senhaHash")
-  phone        String?       @map("telefone")
-  notes        String?       @map("observacoes")
-  createdAt    DateTime      @default(now()) @map("criadoEm")
+  passwordHash String?
+  phone        String?
+  notes        String?
+  createdAt    DateTime      @default(now())
   appointments Appointment[]
-
-  @@map("Cliente")
 }
 
 model Treatment {
   id           Int           @id @default(autoincrement())
-  name         String        @map("nome") // ex: "Depilação perna completa", "Massagem relaxante"
-  durationMin  Int           @map("duracaoMin") // duração em minutos, usada pra calcular o fim do atendimento
-  price        Float         @map("preco")
-  active       Boolean       @default(true) @map("ativo")
+  name         String // ex: "Depilação perna completa", "Massagem relaxante"
+  durationMin  Int // duração em minutos, usada pra calcular o fim do atendimento
+  // Dinheiro em Decimal (exato), nunca Float: 0.1 + 0.2 != 0.3 em ponto flutuante.
+  price        Decimal       @db.Decimal(10, 2)
+  active       Boolean       @default(true)
   appointments Appointment[]
-
-  @@map("Servico")
 }
 
 enum AppointmentStatus {
-  scheduled @map("agendado")
-  completed @map("concluido")
-  canceled  @map("cancelado")
-
-  @@map("StatusAgendamento")
+  scheduled
+  completed
+  canceled
 }
 
 model Appointment {
   id           Int               @id @default(autoincrement())
   client       Client            @relation(fields: [clientId], references: [id])
-  clientId     Int               @map("clienteId")
+  clientId     Int
   treatment    Treatment         @relation(fields: [treatmentId], references: [id])
-  treatmentId  Int               @map("servicoId")
-  startsAt     DateTime          @map("dataHora") // início do atendimento
+  treatmentId  Int
+  startsAt     DateTime // início do atendimento
   // "Snapshot" do preço e duração no momento da criação. Guardamos aqui
   // (em vez de só olhar pra Treatment) porque o preço do serviço pode mudar
   // depois - um agendamento já concluído/pago não pode "mudar de valor"
   // retroativamente só porque o preço da tabela de serviços foi atualizado.
-  chargedPrice Float             @map("precoCobrado")
-  durationMin  Int               @map("duracaoMin")
+  chargedPrice Decimal           @db.Decimal(10, 2)
+  durationMin  Int
   status       AppointmentStatus @default(scheduled)
-  notes        String?           @map("observacoes")
-  createdAt    DateTime          @default(now()) @map("criadoEm")
+  notes        String?
+  createdAt    DateTime          @default(now())
 
-  @@map("Agendamento")
+  // Agenda do dia e checagem de conflito filtram por horário
+  @@index([startsAt])
+  // "Meus agendamentos" filtra por cliente
+  @@index([clientId])
 }
 
 model TimeBlock {
   id        Int      @id @default(autoincrement())
-  startsAt  DateTime @map("inicio")
-  endsAt    DateTime @map("fim")
-  reason    String?  @map("motivo")
-  createdAt DateTime @default(now()) @map("criadoEm")
+  startsAt  DateTime
+  endsAt    DateTime
+  reason    String?
+  createdAt DateTime @default(now())
 
-  @@map("BloqueioAgenda")
+  @@index([startsAt, endsAt])
 }

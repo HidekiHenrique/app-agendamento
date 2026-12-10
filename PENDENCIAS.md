@@ -13,7 +13,7 @@ Achados de uma revisão geral do código (backend NestJS + frontend React). Orde
 - [ ] **8. Menores:**
   - [x] Sem limite de tentativas (rate limit) nos logins.
   - [x] CORS liberado para qualquer origem (`main.ts`).
-  - [ ] Preços em `Float` — melhor `Decimal` para dinheiro.
+  - [x] Preços em `Float` — melhor `Decimal` para dinheiro.
   - [x] `CriarClienteDto.email` sem `@IsEmail`.
   - [x] `backend/.env.example` expõe o ID real do projeto Supabase. *(removido do arquivo em 10/12, mas continua no histórico do git — commit `c366638`)*
   - [x] `backend/README.md` desatualizado (diz que não há autenticação; cita migration `init`, mas a primeira é `add_snapshot_preco_duracao`).
@@ -21,7 +21,8 @@ Achados de uma revisão geral do código (backend NestJS + frontend React). Orde
 - [x] **9. Hash de senha vazando na API** *(achado em 10/12)*. Respostas que fazem `include: { cliente: true }` (criar agendamento, agenda do dia, etc.) devolvem o `senhaHash` do cliente, inclusive para a própria cliente no navegador. Correção: usar `select` sem `senhaHash` nesses includes.
 - [x] **10. Login com escolha de perfil** *(10/12)*. Agora o login é único; a administradora é identificada pelo e-mail.
 - [x] **11. Endurecimento de segurança** *(10/12)*: helmet, tamanho máximo nos campos, senha mínima de 8, token de 7 dias, mesma mensagem para e-mail inexistente e senha errada, token sem papel válido recusado.
-- [x] **12. Código em inglês e redundâncias** *(10/12)*. Nomes de funções, variáveis, arquivos, rotas e campos da API em inglês; tabelas do banco mantidas via `@map`.
+- [x] **12. Código em inglês e redundâncias** *(10/12)*. Nomes de funções, variáveis, arquivos, rotas e campos da API em inglês.
+- [x] **14. Banco em inglês** *(10/12)*. Supabase recriado com migration única `init`: tabelas/colunas em inglês, preços `DECIMAL(10,2)`, índices e RLS. Backup do banco anterior feito com `pg_dump`.
 - [ ] **13. Antes do deploy na Vercel:**
   - [ ] Limpar dados de teste do Supabase (nomes com `[TESTE]`, e-mails `@teste.invalid`).
   - [ ] Adaptar o backend para rodar como função serverless e configurar as variáveis no painel.

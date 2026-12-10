@@ -25,7 +25,7 @@ export interface Treatment {
   id: number;
   name: string;
   durationMin: number;
-  price: number;
+  price: string; // Decimal: vem como texto (ex: "150.5") para não perder precisão
   active: boolean;
 }
 
@@ -36,7 +36,7 @@ export interface Appointment {
   clientId: number;
   treatmentId: number;
   startsAt: string; // ISO string em UTC, como vem do backend
-  chargedPrice: number; // preço no momento em que foi agendado
+  chargedPrice: string; // preço no momento em que foi agendado (Decimal, como texto)
   durationMin: number; // duração no momento em que foi agendado
   status: AppointmentStatus;
   notes: string | null;
