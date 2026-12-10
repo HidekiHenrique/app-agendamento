@@ -30,6 +30,7 @@ Achados de uma revisão geral do código (backend NestJS + frontend React). Orde
   - [ ] Pausar/apagar o projeto Supabase antigo (Oregon, `us-west-2`).
   - [ ] Gerar um `JWT_SECRET` novo só para produção (não reaproveitar o do `.env` local).
   - [ ] Função do backend na Vercel na região `gru1` (São Paulo), junto do banco.
+  - [ ] Reavaliar desligar a Data API do Supabase (Project Settings → Data API). Ligada por escolha em 10/12 para manter o Table Editor; protegida por RLS + permissões revogadas. Nunca usar nem expor a chave `service_role`.
   - [ ] O limite de tentativas fica em memória: em serverless cada instância conta separado (proteção parcial).
 
 Prioridade sugerida: itens 1 e 2 antes de publicar o app.
