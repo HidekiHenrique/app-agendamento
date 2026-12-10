@@ -1,27 +1,31 @@
 # Pendências e histórico do projeto
 
-Última atualização: 10/12/2026. Branch de trabalho: `refactor/seguranca-e-remapeamento` (renomeado de `refactor/seguranca-e-ingles`; o PR #1 foi fechado pelo GitHub na renomeação e falta abrir um novo).
+Última atualização: 10/12/2026. Tudo integrado na `main` (PRs #2 e #3). App publicado na Vercel.
 
 ---
 
 ## A fazer
 
-### 1. Antes do deploy na Vercel (obrigatório)
+### 1. Deploy na Vercel
 
-- [x] **Conta na Vercel criada** (10/12/2026).
+No ar desde 10/12/2026:
+- Site: https://app-agendamento-site.vercel.app (projeto com pasta raiz `frontend`)
+- API: https://app-agendamento-theta.vercel.app (projeto com pasta raiz `backend`, região `gru1` confirmada)
 
-- [x] **Backend adaptado para serverless** (branch `feat/vercel-serverless`): `api/index.js` + `src/serverless.ts`, app reaproveitado entre requisições. Testado localmente simulando a função.
-- [x] **Função do backend na região `gru1` (São Paulo)**, no `backend/vercel.json`. Conferir no painel depois do primeiro deploy (Settings → Functions).
-- [ ] **Criar os dois projetos na Vercel** a partir do repositório: API com pasta raiz `backend`, site com pasta raiz `frontend`.
-- [ ] **Variáveis de ambiente no painel da Vercel** (nunca subir o `.env`):
-  - `DATABASE_URL`: Transaction pooler (porta 6543) com `?pgbouncer=true&connection_limit=1`
-  - `DIRECT_URL`: Session pooler (porta 5432)
-  - `JWT_SECRET`: **gerar um novo só para produção** (`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`)
-  - `ADMIN_EMAIL` e `ADMIN_PASSWORD_HASH`
-  - `CORS_ORIGINS`: endereço final do frontend na Vercel
-- [ ] **Frontend:** `VITE_API_URL` apontando para a API em produção. Nada secreto em variáveis `VITE_`, porque elas vão para o navegador.
+- [x] Conta na Vercel e os dois projetos criados.
+- [x] Backend adaptado para serverless (`api/index.js` + `src/serverless.ts`, PR #3).
+- [x] Variáveis da API no painel: `DATABASE_URL` (porta 6543, `?pgbouncer=true&connection_limit=1`), `DIRECT_URL`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `CORS_ORIGINS` (endereço do site).
+- [x] Variável do site: `VITE_API_URL` (endereço da API). Nada secreto em variáveis `VITE_`, porque elas vão para o navegador.
+- [x] Conferido: API conecta no banco, roda em São Paulo, CORS libera só o site, código não fica exposto como estático.
+- [x] Login da administradora com a senha real testado no site.
+
+**Antes de liberar o app para clientes (obrigatório):**
+
+- [ ] **Trocar o `JWT_SECRET` da produção.** Por enquanto é o mesmo do `.env` local (decisão de 10/12/2026). Quem tem o segredo cria token de admin. Gerar com `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`, editar no painel da API e fazer Redeploy; a troca só desloga todo mundo.
 - [ ] **Limpar os dados de teste do Supabase:** nomes com `[TESTE]` e e-mails `@teste.invalid`. Depois, cadastrar os serviços reais pelo painel da admin.
-- [ ] **Testar o login da administradora com a senha real.** Ainda não foi testado; os testes usaram um token gerado com o `JWT_SECRET`.
+- [ ] **Plano da Vercel:** o Hobby (gratuito) é só para uso não comercial; para uso real do salão, o Pro.
+- [ ] **Se mudar o endereço do site** (domínio próprio, por exemplo), atualizar `CORS_ORIGINS` na API e `VITE_API_URL` se a API mudar, e fazer Redeploy.
+- [ ] **Migrations não rodam no deploy:** ao mudar o banco, aplicar `npx prisma migrate deploy` antes de publicar.
 
 ### 2. Supabase
 
