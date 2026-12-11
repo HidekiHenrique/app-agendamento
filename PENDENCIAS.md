@@ -39,9 +39,12 @@ No ar desde 10/12/2026:
 
 ### 3. Melhorias
 
-- [ ] **Atualizar o NestJS (10 → 11/12).** Restam 4 vulnerabilidades moderadas que só somem com ele: SSE no `@nestjs/core` e `file-type` (validador de upload). O app não usa nenhum dos dois, então não são exploráveis hoje. O `package.json` tem `overrides` forçando `body-parser`, `multer` e `qs` corrigidos; revisar ao atualizar (talvez não sejam mais necessários).
+- [x] **NestJS atualizado para 11.2.12** (11/12/2026), com Express 5, `@nestjs/jwt` 11 e `@nestjs/passport` 11. As 4 vulnerabilidades sumiram (`npm audit --omit=dev`: 0). Os `overrides` do Express 4 foram removidos: o Express 5 já traz `body-parser`, `multer` e `qs` corrigidos.
+  - [ ] **Testar a prévia da Vercel** antes do merge (cada envio do branch gera uma) e conferir no painel da API se o Node é 20 ou mais novo (exigência da 11).
+  - [ ] **NestJS 12 fica para depois:** só em ESM (`"type": "module"`), e o app é CommonJS. Não traz ganho de segurança para este app.
+  - [ ] Restam vulnerabilidades só no `ts-node-dev` (ferramenta de desenvolvimento, não vai para produção).
 - [ ] **Cadastro público aberto:** qualquer pessoa cria conta de cliente e agenda. Como hoje só a administradora usa, avaliar desligar cadastro e agendamento pela cliente.
-- [ ] **Testes automatizados.** Hoje não há nenhum; tudo foi testado manualmente contra a API.
+- [x] **Testes automatizados da API** (11/12/2026): `cd backend && npm test`, 14 testes de ponta a ponta contra o banco do `.env` (dados `[TESTE]` em 2031, apagados no fim). Falta: testes do frontend.
 - [ ] **Limite de tentativas em serverless.** O contador fica em memória: na Vercel, cada instância conta separado, então a proteção é parcial. Solução definitiva: guardar o contador num armazenamento compartilhado (ex: Redis/Upstash).
 - [ ] **Menos consultas por rota.** Agendar faz ~6 consultas em sequência; algumas podem ser combinadas. Ganho pequeno agora que o banco está em São Paulo.
 - [ ] **Token em cookie httpOnly** em vez de `localStorage`: mais protegido contra XSS, mas exige proteção CSRF.

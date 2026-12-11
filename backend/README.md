@@ -46,6 +46,18 @@ API em http://localhost:3000, usando o banco do `backend/.env`):
 docker compose up -d --build
 ```
 
+## Testes
+
+```bash
+npm test
+```
+
+Compila o projeto e roda `test/api.test.js`: sobe a API numa porta livre e
+faz requisições de verdade (login, permissões, validação, agendamento,
+conflitos, histórico, extrato, reservas simultâneas). Usa o banco do `.env`;
+tudo que cria tem `[TESTE]` no nome ou e-mail `@teste.invalid`, fica em 2031 e
+é apagado no fim. Leva uns 15 segundos.
+
 ## Deploy na Vercel
 
 Na Vercel a API roda como função serverless, não como servidor ligado:
@@ -143,4 +155,6 @@ src/
   time-blocks/      -> bloqueios de horário da profissional
 prisma/
   schema.prisma     -> definição das tabelas
+test/
+  api.test.js       -> testes de ponta a ponta da API (npm test)
 ```
