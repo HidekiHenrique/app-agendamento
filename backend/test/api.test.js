@@ -314,6 +314,12 @@ test('reativar agendamento cancelado checa conflito', async () => {
 
   assert.equal((await admin('PATCH', `/appointments/${ctx.ownAppointmentId}/status`, { status: 'scheduled' })).status, 400);
   assert.equal((await admin('PATCH', '/appointments/999999999/status', { status: 'completed' })).status, 404);
+
+  // Liberado o horário, a reativação passa (botão "Reativar" da agenda)
+  assert.equal((await admin('PATCH', `/appointments/${taken.body.id}/status`, { status: 'canceled' })).status, 200);
+  const reactivated = await admin('PATCH', `/appointments/${ctx.ownAppointmentId}/status`, { status: 'scheduled' });
+  assert.equal(reactivated.status, 200);
+  assert.equal(reactivated.body.status, 'scheduled');
 });
 
 test('agenda, histórico e extrato da administradora', async () => {
@@ -333,7 +339,7 @@ test('agenda, histórico e extrato da administradora', async () => {
   assert.equal(history.body.total, 2);
   assert.equal(history.body.page, 1);
 
-  const canceled = await admin('GET', `/appointments/history?clientId=${ctx.clientId}&status=canceled`);
+  const canceled = await admin('GET', `/appointments/history?clientId=${ctx.otherClientId}&status=canceled`);
   assert.equal(canceled.body.total, 1);
 
   const summary = await admin('GET', `/appointments/summary?from=${DAY}&to=${DAY}`);

@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { BrandHeader } from '../components/BrandHeader';
 import { authLayout } from '../styles/authLayout';
 import { errorMessage } from '../utils/errors';
+import { validateForm } from '../utils/formValidation';
 
 /** Login único: quem é administradora é identificada pelo próprio e-mail. */
 export function LoginPage({ onGoToSignup }: { onGoToSignup: () => void }) {
@@ -16,6 +17,11 @@ export function LoginPage({ onGoToSignup }: { onGoToSignup: () => void }) {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError('');
+    const invalid = validateForm(e.currentTarget as HTMLFormElement);
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
     setLoading(true);
     try {
       await login(email, password);
@@ -31,7 +37,7 @@ export function LoginPage({ onGoToSignup }: { onGoToSignup: () => void }) {
       <div style={authLayout.card('380px')}>
         <BrandHeader subtitle="Agendamentos Online" />
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column' }}>
+        <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column' }}>
           <div className="input-group">
             <label className="input-label">E-mail</label>
             <input
@@ -63,7 +69,7 @@ export function LoginPage({ onGoToSignup }: { onGoToSignup: () => void }) {
           <button type="submit" disabled={loading} className="btn btn-primary" style={{ width: '100%', marginTop: '0.4rem' }}>
             {loading ? (
               <>
-                <span className="spinner" style={{ width: '16px', height: '16px', borderTopColor: '#fff' }} />
+                <span className="spinner spinner-on-primary" />
                 <span>Entrando...</span>
               </>
             ) : (

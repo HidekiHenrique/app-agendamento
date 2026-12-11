@@ -294,3 +294,173 @@ p {
   margin: 1.5rem 0;
   border: none;
 }
+
+/* ==========================================================================
+   Sem a cara padrão do navegador
+   ========================================================================== */
+
+/* Sem o "flash" cinza ao tocar em botões e links no iPhone */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Foco pelo teclado no tom do app (o clique não mostra contorno) */
+.btn:focus-visible,
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Listas de opções: seta própria em vez da do sistema */
+select.input-field {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 2.2rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%237E7E7E' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
+  background-size: 12px 8px;
+  cursor: pointer;
+}
+
+/* Data e hora: no iPhone a caixa vem centralizada e com altura própria */
+input[type='date'].input-field,
+input[type='time'].input-field,
+input[type='month'].input-field {
+  -webkit-appearance: none;
+  appearance: none;
+  text-align: left;
+}
+
+input.input-field::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+input.input-field::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.55;
+}
+
+/* Números: sem as setinhas de subir/descer */
+input[type='number'].input-field {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+input[type='number'].input-field::-webkit-outer-spin-button,
+input[type='number'].input-field::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Preenchimento automático (login): sem o fundo azul/amarelo do navegador */
+input.input-field:-webkit-autofill,
+input.input-field:-webkit-autofill:hover,
+input.input-field:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--color-text-main);
+  -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset;
+  caret-color: var(--color-text-main);
+}
+
+/* Spinner dentro de botão primário (fundo vinho) */
+.spinner-on-primary {
+  width: 16px;
+  height: 16px;
+  border-color: rgba(255, 255, 255, 0.35);
+  border-top-color: #FFFFFF;
+}
+
+/* Janela de confirmação (components/Feedback.tsx) */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 1000;
+  animation: fade-in 0.15s ease-out;
+}
+
+.modal-box {
+  width: 100%;
+  max-width: 380px;
+  padding: 1.75rem;
+  background: #FFFFFF;
+  box-shadow: var(--shadow-modal);
+  animation: rise-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.modal-title {
+  color: var(--color-primary);
+  font-size: 1.15rem;
+  margin-bottom: 0.5rem;
+}
+
+.modal-message {
+  color: var(--color-text-secondary);
+  font-size: 0.9rem;
+  margin-bottom: 1.25rem;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+/* Avisos rápidos (sucesso/erro), embaixo e centralizados */
+.notice-stack {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: calc(100% - 2rem);
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  z-index: 1100;
+  pointer-events: none;
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0;
+  box-shadow: var(--shadow-modal);
+  pointer-events: auto;
+  animation: rise-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.notice-close {
+  background: none;
+  border: none;
+  color: inherit;
+  opacity: 0.6;
+  cursor: pointer;
+  font-size: 0.8rem;
+  padding: 0 0.15rem;
+  line-height: 1.4;
+}
+
+.notice-close:hover {
+  opacity: 1;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}

@@ -4,13 +4,13 @@ import type { Appointment } from '../api/types';
 import { errorMessage } from '../utils/errors';
 import { formatPrice, formatShortDate, formatTime } from '../utils/format';
 import { STATUS_LABEL } from '../utils/status';
+import { useFeedback } from '../components/Feedback';
 
 export function MyAppointmentsPage({ onNewAppointment }: { onNewAppointment: () => void }) {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [canceling, setCanceling] = useState(false);
-  const [confirmCancelId, setConfirmCancelId] = useState<number | null>(null);
+  const { confirm, notify } = useFeedback();
 
   useEffect(() => {
     load();
@@ -28,17 +28,18 @@ export function MyAppointmentsPage({ onNewAppointment }: { onNewAppointment: () 
     }
   }
 
-  async function confirmCancel() {
-    if (!confirmCancelId) return;
-    setCanceling(true);
-    try {
-      await appointmentsApi.cancelMine(confirmCancelId);
-      setConfirmCancelId(null);
+  async function cancel(appointment: Appointment) {
+    const ok = await confirm({
+      title: 'Confirmar Cancelamento',
+      message: 'Deseja realmente cancelar este horário? Esta vaga ficará disponível para outras clientes.',
+      confirmLabel: 'Sim, Cancelar',
+      busyLabel: 'Cancelando...',
+      action: () => appointmentsApi.cancelMine(appointment.id),
+      errorFallback: 'Erro ao cancelar agendamento.',
+    });
+    if (ok) {
+      notify('Agendamento cancelado.');
       await load();
-    } catch (err) {
-      setError(errorMessage(err, 'Erro ao cancelar agendamento.'));
-    } finally {
-      setCanceling(false);
     }
   }
 
@@ -114,7 +115,7 @@ export function MyAppointmentsPage({ onNewAppointment }: { onNewAppointment: () 
                   <div style={styles.cardRight}>
                     <span className="badge badge-scheduled">Confirmado</span>
                     <button
-                      onClick={() => setConfirmCancelId(appointment.id)}
+                      onClick={() => cancel(appointment)}
                       className="btn btn-danger-outline"
                       style={styles.cancelButton}
                     >
@@ -168,27 +169,6 @@ export function MyAppointmentsPage({ onNewAppointment }: { onNewAppointment: () 
         </section>
       )}
 
-      {/* Modal Delicado de Confirmação de Cancelamento */}
-      {confirmCancelId && (
-        <div style={styles.modalOverlay}>
-          <div className="card" style={styles.modalBox}>
-            <h3 style={{ color: 'var(--color-primary)', fontSize: '1.15rem', marginBottom: '0.5rem' }}>
-              Confirmar Cancelamento
-            </h3>
-            <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.9rem', marginBottom: '1.25rem' }}>
-              Deseja realmente cancelar este horário? Esta vaga ficará disponível para outras clientes.
-            </p>
-            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
-              <button onClick={() => setConfirmCancelId(null)} disabled={canceling} className="btn btn-secondary">
-                Voltar
-              </button>
-              <button onClick={confirmCancel} disabled={canceling} className="btn btn-primary">
-                {canceling ? 'Cancelando...' : 'Sim, Cancelar'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -301,26 +281,5 @@ const styles = {
     background: 'var(--color-surface)',
     border: '1px dashed var(--color-border)',
     borderRadius: 'var(--radius-md)',
-  },
-  modalOverlay: {
-    position: 'fixed' as const,
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    background: 'rgba(0, 0, 0, 0.4)',
-    backdropFilter: 'blur(2px)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '1rem',
-    zIndex: 1000,
-  },
-  modalBox: {
-    width: '100%',
-    maxWidth: '380px',
-    padding: '1.75rem',
-    boxShadow: 'var(--shadow-modal)',
-    background: '#FFFFFF',
   },
 };

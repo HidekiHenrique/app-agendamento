@@ -5,6 +5,7 @@ import { BrandHeader } from '../components/BrandHeader';
 import { authLayout } from '../styles/authLayout';
 import { errorMessage } from '../utils/errors';
 import { isValidOptionalPhone, PHONE_MESSAGE } from '../utils/phone';
+import { validateForm } from '../utils/formValidation';
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -21,6 +22,12 @@ export function SignupPage({ onGoToLogin }: { onGoToLogin: () => void }) {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError('');
+
+    const invalid = validateForm(e.currentTarget as HTMLFormElement);
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
 
     if (password.length < MIN_PASSWORD_LENGTH) {
       setError(`A senha deve ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`);
@@ -52,7 +59,7 @@ export function SignupPage({ onGoToLogin }: { onGoToLogin: () => void }) {
       <div style={authLayout.card('400px')}>
         <BrandHeader subtitle="Cadastro de Cliente" />
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} noValidate>
           <div className="input-group">
             <label className="input-label">Nome Completo</label>
             <input
@@ -127,7 +134,7 @@ export function SignupPage({ onGoToLogin }: { onGoToLogin: () => void }) {
           >
             {loading ? (
               <>
-                <span className="spinner" style={{ width: '16px', height: '16px', borderTopColor: '#fff' }} />
+                <span className="spinner spinner-on-primary" />
                 <span>Criando conta...</span>
               </>
             ) : (

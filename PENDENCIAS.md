@@ -1,6 +1,6 @@
 # Pendências e histórico do projeto
 
-Última atualização: 10/12/2026. Tudo integrado na `main` (PRs #2 e #3). App publicado na Vercel.
+Última atualização: 11/12/2026. Tudo integrado na `main` (até o PR #8). App publicado na Vercel; testes da API rodados contra a produção em 11/12, todos passando.
 
 ---
 
@@ -33,7 +33,7 @@ No ar desde 10/12/2026:
 ### 2. Supabase
 
 - [x] **Projeto antigo apagado** (Oregon, `us-west-2`), em 10/12/2026.
-- [ ] **Backup do banco antigo:** agora é a única cópia daquele banco. Está em `/tmp/claude-1000/s/462287738302/scratchpad/backup-supabase-2026-12-10.sql`, uma pasta temporária que some ao reiniciar o computador. Só tem dados de teste; mover para um lugar seguro só se quiser guardar.
+- [x] **Backup do banco antigo:** descartado (só tinha dados de teste; a pasta temporária já tinha sido limpa em 11/12/2026).
 - [ ] **Reavaliar desligar a Data API** (Project Settings → Data API). Ficou ligada por escolha, para manter o Table Editor funcionando. Está protegida por RLS e pelas permissões revogadas. Nunca usar nem expor a chave `service_role`.
 - [ ] **Plano gratuito pausa o projeto após ~1 semana sem uso.** Enquanto o app não estiver em uso diário, pode acontecer de novo (reativar pelo painel).
 
@@ -42,15 +42,15 @@ No ar desde 10/12/2026:
 - [x] **Ícone para a Tela de Início do iPhone** (11/12/2026). Logo sobre fundo branco em `frontend/public/` (`apple-touch-icon.png` 180×180 e ícones 192/512 para Android), `manifest.webmanifest` com nome "Selma Sanches" e abertura em tela cheia. Gerados do `src/assets/logo.svg` com `rsvg-convert` + `magick`; se o logo mudar, gerar de novo.
   - [ ] **Depois do deploy, a admin remove o atalho antigo e adiciona de novo** (Safari → Compartilhar → Adicionar à Tela de Início). Em tela cheia, o app tem armazenamento separado do Safari: ela precisa fazer login uma vez dentro do atalho.
 - [x] **NestJS atualizado para 11.2.12** (11/12/2026), com Express 5, `@nestjs/jwt` 11 e `@nestjs/passport` 11. As 4 vulnerabilidades sumiram (`npm audit --omit=dev`: 0). Os `overrides` do Express 4 foram removidos: o Express 5 já traz `body-parser`, `multer` e `qs` corrigidos.
-  - [ ] **Testar a prévia da Vercel** antes do merge (cada envio do branch gera uma) e conferir no painel da API se o Node é 20 ou mais novo (exigência da 11).
+  - [x] **Em produção desde 11/12/2026** (PR #8): os 14 testes da API passaram contra a API publicada.
   - [ ] **NestJS 12 fica para depois:** só em ESM (`"type": "module"`), e o app é CommonJS. Não traz ganho de segurança para este app.
   - [ ] Restam vulnerabilidades só no `ts-node-dev` (ferramenta de desenvolvimento, não vai para produção).
-- [ ] **Cadastro público aberto:** qualquer pessoa cria conta de cliente e agenda. Como hoje só a administradora usa, avaliar desligar cadastro e agendamento pela cliente.
 - [x] **Testes automatizados da API** (11/12/2026): `cd backend && npm test`, 14 testes de ponta a ponta contra o banco do `.env` (dados `[TESTE]` em 2031, apagados no fim). Falta: testes do frontend.
 - [ ] **Limite de tentativas em serverless.** O contador fica em memória: na Vercel, cada instância conta separado, então a proteção é parcial. Solução definitiva: guardar o contador num armazenamento compartilhado (ex: Redis/Upstash).
 - [ ] **Menos consultas por rota.** Agendar faz ~6 consultas em sequência; algumas podem ser combinadas. Ganho pequeno agora que o banco está em São Paulo.
 - [ ] **Token em cookie httpOnly** em vez de `localStorage`: mais protegido contra XSS, mas exige proteção CSRF.
-- [ ] **Reativar agendamento cancelado pela tela.** O backend permite (e checa conflito), mas a agenda da administradora não tem o botão.
+- [x] **Reativar agendamento cancelado pela tela** (11/12/2026): botão "Reativar" na agenda do dia; se o horário foi ocupado enquanto estava cancelado, a mensagem do backend aparece.
+- [x] **Nada com a cara padrão do navegador** (11/12/2026): confirmações numa janela do app (`components/Feedback.tsx`, `useFeedback().confirm`), avisos rápidos de sucesso/erro (`notify`) no lugar de `alert()`, validação dos formulários com mensagens do app (`utils/formValidation.ts` + `noValidate`), sem dicas flutuantes (`title`). As roletas de data/hora/lista continuam as do sistema (melhores no iPhone), mas a caixa segue o visual do app.
 - [ ] **Histórico do git:** o ID do projeto Supabase antigo está no commit `c366638` (repositório público). O projeto foi apagado, então o ID não aponta para mais nada; não é preciso reescrever o histórico.
 
 ---
@@ -118,5 +118,6 @@ No ar desde 10/12/2026:
 | Credenciais da admin | Ficam em variáveis de ambiente (`.env` local, painel da Vercel em produção) |
 | Banco para testes | Sempre o Supabase, sem banco local; limpar os dados de teste antes do deploy |
 | Dados de teste | Prefixo `[TESTE]` no nome e e-mails `@teste.invalid` |
+| Cadastro público | Fica aberto (decisão de 11/12/2026): clientes criam conta e agendam pelo site |
 | Data API do Supabase | Ligada por enquanto, protegida por RLS + permissões revogadas |
 | Expediente | 08h–18h, slots de 30 min, fechado domingo e segunda; a admin pode encaixar fora do horário |

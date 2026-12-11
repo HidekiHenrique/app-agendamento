@@ -11,6 +11,7 @@ import { MyAppointmentsPage } from './pages/MyAppointmentsPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { StatementPage } from './pages/StatementPage';
 import { BrandHeader } from './components/BrandHeader';
+import { FeedbackProvider } from './components/Feedback';
 
 type AdminTab = 'schedule' | 'history' | 'statement' | 'treatments' | 'clients';
 type ClientTab = 'book' | 'my-appointments';
@@ -131,7 +132,9 @@ function Content() {
 function App() {
   return (
     <AuthProvider>
-      <Content />
+      <FeedbackProvider>
+        <Content />
+      </FeedbackProvider>
     </AuthProvider>
   );
 }

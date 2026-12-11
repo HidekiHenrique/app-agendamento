@@ -150,7 +150,13 @@ export function MonthView({ date, onOpenDay }: { date: string; onOpenDay: (day: 
               key={day}
               type="button"
               onClick={() => onOpenDay(day)}
-              title={formatCalendarDate(day, { weekday: 'long', day: '2-digit', month: 'long' })}
+              aria-label={[
+                formatCalendarDate(day, { weekday: 'long', day: '2-digit', month: 'long' }),
+                scheduled > 0 && `${scheduled} agendado(s)`,
+                completed > 0 && `${completed} concluído(s)`,
+              ]
+                .filter(Boolean)
+                .join(', ')}
               style={{
                 ...styles.monthCell,
                 ...(closed ? styles.monthCellClosed : {}),
@@ -159,12 +165,12 @@ export function MonthView({ date, onOpenDay }: { date: string; onOpenDay: (day: 
             >
               <span style={styles.monthDayNumber}>{Number(day.slice(8, 10))}</span>
               {scheduled > 0 && (
-                <span style={{ ...styles.monthPill, ...styles.pillScheduled }} aria-label={`${scheduled} agendado(s)`}>
+                <span style={{ ...styles.monthPill, ...styles.pillScheduled }} aria-hidden="true">
                   {scheduled}
                 </span>
               )}
               {completed > 0 && (
-                <span style={{ ...styles.monthPill, ...styles.pillCompleted }} aria-label={`${completed} concluído(s)`}>
+                <span style={{ ...styles.monthPill, ...styles.pillCompleted }} aria-hidden="true">
                   {completed}
                 </span>
               )}
