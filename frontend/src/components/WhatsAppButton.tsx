@@ -1,20 +1,24 @@
 import type { Appointment } from '../api/types';
 import { confirmationMessage, whatsappLink } from '../utils/phone';
+import { useFeedback } from './Feedback';
 
 /** Abre o WhatsApp da cliente com a mensagem de confirmação já escrita. */
 export function WhatsAppButton({ appointment }: { appointment: Appointment }) {
   const name = appointment.client?.name ?? '';
   const link = whatsappLink(appointment.client?.phone, confirmationMessage(name, appointment.startsAt));
+  const { notify } = useFeedback();
 
+  // Sem telefone válido: o toque explica o motivo (dica flutuante não aparece no celular).
   if (!link) {
     return (
-      <span
-        title="Cliente sem telefone válido: corrija na aba Clientes"
+      <button
+        type="button"
+        onClick={() => notify(`${name || 'A cliente'} está sem telefone válido: corrija na aba Clientes.`, 'error')}
         aria-label="WhatsApp indisponível: cliente sem telefone válido"
         style={{ ...styles.whatsappButton, ...styles.whatsappDisabled }}
       >
         <WhatsAppIcon />
-      </span>
+      </button>
     );
   }
 
@@ -23,7 +27,6 @@ export function WhatsAppButton({ appointment }: { appointment: Appointment }) {
       href={link}
       target="_blank"
       rel="noopener noreferrer"
-      title="Confirmar horário pelo WhatsApp"
       aria-label={`Confirmar horário de ${name} pelo WhatsApp`}
       style={styles.whatsappButton}
     >
@@ -53,6 +56,8 @@ function WhatsAppIcon() {
 const styles = {
   whatsappButton: {
     display: 'inline-flex',
+    border: 'none',
+    padding: 0,
     alignItems: 'center',
     justifyContent: 'center',
     width: '28px',

@@ -10,6 +10,9 @@ import { WhatsAppButton } from '../components/WhatsAppButton';
 import { ClientPicker } from '../components/ClientPicker';
 import { MonthView, WeekView } from '../components/CalendarViews';
 import { addDays, addMonths, weekRange } from '../utils/period';
+import { useFeedback } from '../components/Feedback';
+import type { ConfirmOptions } from '../components/Feedback';
+import { validateForm } from '../utils/formValidation';
 
 type View = 'day' | 'week' | 'month';
 
@@ -140,29 +143,68 @@ function DaySchedule({ date }: { date: string }) {
     }
   }
 
-  /** Pede confirmação (se houver), executa a ação e recarrega a agenda. */
-  async function runAction(action: () => Promise<unknown>, fallbackError: string, confirmText?: string) {
-    if (confirmText && !confirm(confirmText)) return;
-    try {
-      await action();
+  const { confirm, notify } = useFeedback();
+
+  /** Pede confirmação na janela do app; a janela executa a ação e mostra o erro, se houver. */
+  async function confirmAction(options: ConfirmOptions, successMessage: string) {
+    if (await confirm(options)) {
+      notify(successMessage);
       loadSchedule();
-    } catch (err) {
-      alert(errorMessage(err, fallbackError));
     }
   }
 
-  const complete = (id: number) =>
-    runAction(() => appointmentsApi.updateStatus(id, 'completed'), 'Erro ao concluir atendimento.');
+  const who = (appointment: Appointment) =>
+    `${appointment.client?.name || 'Cliente'} às ${formatTime(appointment.startsAt)}`;
 
-  const cancel = (id: number) =>
-    runAction(
-      () => appointmentsApi.updateStatus(id, 'canceled'),
-      'Erro ao cancelar agendamento.',
-      'Deseja realmente cancelar este agendamento?',
+  async function complete(appointment: Appointment) {
+    try {
+      await appointmentsApi.updateStatus(appointment.id, 'completed');
+      notify('Atendimento concluído.');
+      loadSchedule();
+    } catch (err) {
+      notify(errorMessage(err, 'Erro ao concluir atendimento.'), 'error');
+    }
+  }
+
+  const cancel = (appointment: Appointment) =>
+    confirmAction(
+      {
+        title: 'Cancelar agendamento',
+        message: `Cancelar o horário de ${who(appointment)}? O horário fica livre na agenda.`,
+        confirmLabel: 'Sim, cancelar',
+        busyLabel: 'Cancelando...',
+        action: () => appointmentsApi.updateStatus(appointment.id, 'canceled'),
+        errorFallback: 'Erro ao cancelar agendamento.',
+      },
+      'Agendamento cancelado.',
     );
 
-  const removeTimeBlock = (id: number) =>
-    runAction(() => timeBlocksApi.remove(id), 'Erro ao remover bloqueio.', 'Deseja remover este bloqueio de horário?');
+  // O backend recusa se, enquanto estava cancelado, o horário foi ocupado.
+  const reactivate = (appointment: Appointment) =>
+    confirmAction(
+      {
+        title: 'Reativar agendamento',
+        message: `Reativar o horário de ${who(appointment)}? Ele volta para a agenda como Agendado.`,
+        confirmLabel: 'Reativar',
+        busyLabel: 'Reativando...',
+        action: () => appointmentsApi.updateStatus(appointment.id, 'scheduled'),
+        errorFallback: 'Erro ao reativar agendamento.',
+      },
+      'Agendamento reativado.',
+    );
+
+  const removeTimeBlock = (block: TimeBlock) =>
+    confirmAction(
+      {
+        title: 'Remover bloqueio',
+        message: `Remover o bloqueio das ${formatTime(block.startsAt)} às ${formatTime(block.endsAt)}? O horário volta a ficar livre para agendamentos.`,
+        confirmLabel: 'Remover bloqueio',
+        busyLabel: 'Removendo...',
+        action: () => timeBlocksApi.remove(block.id),
+        errorFallback: 'Erro ao remover bloqueio.',
+      },
+      'Bloqueio removido.',
+    );
 
   return (
     <div>
@@ -190,6 +232,7 @@ function DaySchedule({ date }: { date: string }) {
           date={date}
           onCreated={() => {
             setShowBlockForm(false);
+            notify('Horário bloqueado.');
             loadSchedule();
           }}
           onCancel={() => setShowBlockForm(false)}
@@ -202,6 +245,7 @@ function DaySchedule({ date }: { date: string }) {
           treatments={treatments}
           onCreated={() => {
             setShowAppointmentForm(false);
+            notify('Agendamento criado.');
             loadSchedule();
           }}
           onCancel={() => setShowAppointmentForm(false)}
@@ -230,7 +274,7 @@ function DaySchedule({ date }: { date: string }) {
                   <strong>{formatTime(block.startsAt)} às {formatTime(block.endsAt)}</strong>
                   {block.reason && <span style={{ color: 'var(--color-text-muted)' }}> — {block.reason}</span>}
                 </div>
-                <button onClick={() => removeTimeBlock(block.id)} style={styles.unblockLink}>
+                <button onClick={() => removeTimeBlock(block)} style={styles.unblockLink}>
                   Desbloquear
                 </button>
               </div>
@@ -283,15 +327,22 @@ function DaySchedule({ date }: { date: string }) {
               <div style={styles.actionsColumn}>
                 {appointment.status === 'scheduled' ? (
                   <>
-                    <button onClick={() => complete(appointment.id)} className="btn btn-primary" style={styles.completeButton}>
+                    <button onClick={() => complete(appointment)} className="btn btn-primary" style={styles.completeButton}>
                       ✓ Concluir
                     </button>
-                    <button onClick={() => cancel(appointment.id)} className="btn btn-danger-outline" style={styles.smallButton}>
+                    <button onClick={() => cancel(appointment)} className="btn btn-danger-outline" style={styles.smallButton}>
                       Cancelar
                     </button>
                   </>
                 ) : (
-                  <span className={`badge badge-${appointment.status}`}>{STATUS_LABEL[appointment.status]}</span>
+                  <>
+                    <span className={`badge badge-${appointment.status}`}>{STATUS_LABEL[appointment.status]}</span>
+                    {appointment.status === 'canceled' && (
+                      <button onClick={() => reactivate(appointment)} className="btn btn-outline" style={styles.smallButton}>
+                        Reativar
+                      </button>
+                    )}
+                  </>
                 )}
               </div>
             </div>
@@ -321,6 +372,12 @@ function NewTimeBlockForm({
     e.preventDefault();
     setError('');
 
+    const invalid = validateForm(e.currentTarget as HTMLFormElement);
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
+
     if (endTime <= startTime) {
       setError('O horário final deve ser posterior ao horário inicial.');
       return;
@@ -342,7 +399,7 @@ function NewTimeBlockForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="card" style={styles.formBox}>
+    <form onSubmit={handleSubmit} noValidate className="card" style={styles.formBox}>
       <div style={styles.formBoxHeader}>
         <h4 style={{ margin: 0, fontSize: '0.95rem', color: 'var(--color-primary)' }}>
           Bloquear Horário / Indisponibilidade
@@ -408,6 +465,11 @@ function NewAppointmentForm({
       setError('Busque e selecione a cliente.');
       return;
     }
+    const invalid = validateForm(e.currentTarget as HTMLFormElement);
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
     setSaving(true);
     try {
       await appointmentsApi.create({
@@ -424,7 +486,7 @@ function NewAppointmentForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="card" style={styles.formBox}>
+    <form onSubmit={handleSubmit} noValidate className="card" style={styles.formBox}>
       <div style={styles.formBoxHeader}>
         <h4 style={{ margin: 0, fontSize: '0.95rem', color: 'var(--color-primary)' }}>
           Agendar Atendimento Manualmente

@@ -4,6 +4,8 @@ import { treatmentsApi } from '../api/resources';
 import type { Treatment } from '../api/types';
 import { errorMessage } from '../utils/errors';
 import { formatPrice } from '../utils/format';
+import { useFeedback } from '../components/Feedback';
+import { validateForm } from '../utils/formValidation';
 
 /** Catálogo de serviços/procedimentos (visão da administradora). */
 export function TreatmentsPage() {
@@ -11,6 +13,7 @@ export function TreatmentsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showForm, setShowForm] = useState(false);
+  const { notify } = useFeedback();
 
   useEffect(() => {
     load();
@@ -53,6 +56,7 @@ export function TreatmentsPage() {
         <NewTreatmentForm
           onCreated={() => {
             setShowForm(false);
+            notify('Serviço cadastrado.');
             load();
           }}
           onCancel={() => setShowForm(false)}
@@ -93,6 +97,11 @@ function NewTreatmentForm({ onCreated, onCancel }: { onCreated: () => void; onCa
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError('');
+    const invalid = validateForm(e.currentTarget as HTMLFormElement);
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
     setSaving(true);
     try {
       await treatmentsApi.create({
@@ -109,7 +118,7 @@ function NewTreatmentForm({ onCreated, onCancel }: { onCreated: () => void; onCa
   }
 
   return (
-    <form onSubmit={handleSubmit} className="card" style={styles.formBox}>
+    <form onSubmit={handleSubmit} noValidate className="card" style={styles.formBox}>
       <div style={styles.formBoxHeader}>
         <h4 style={{ margin: 0, fontSize: '0.95rem', color: 'var(--color-primary)' }}>
           Cadastrar Novo Procedimento
@@ -176,6 +185,7 @@ function TreatmentItem({ treatment, onUpdated }: { treatment: Treatment; onUpdat
   const [price, setPrice] = useState(String(treatment.price));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const { confirm, notify } = useFeedback();
 
   async function save() {
     setError('');
@@ -186,6 +196,7 @@ function TreatmentItem({ treatment, onUpdated }: { treatment: Treatment; onUpdat
         price: Number(price),
       });
       setEditing(false);
+      notify('Alterações salvas.');
       onUpdated();
     } catch (err) {
       setError(errorMessage(err, 'Erro ao salvar alterações.'));
@@ -195,14 +206,17 @@ function TreatmentItem({ treatment, onUpdated }: { treatment: Treatment; onUpdat
   }
 
   async function deactivate() {
-    if (!confirm(`Deseja desativar o serviço "${treatment.name}"? Ele não aparecerá mais para agendamentos de clientes.`)) {
-      return;
-    }
-    try {
-      await treatmentsApi.deactivate(treatment.id);
+    const ok = await confirm({
+      title: 'Desativar serviço',
+      message: `Desativar "${treatment.name}"? Ele deixa de aparecer para novos agendamentos; os já marcados continuam.`,
+      confirmLabel: 'Desativar',
+      busyLabel: 'Desativando...',
+      action: () => treatmentsApi.deactivate(treatment.id),
+      errorFallback: 'Erro ao desativar serviço.',
+    });
+    if (ok) {
+      notify('Serviço desativado.');
       onUpdated();
-    } catch (err) {
-      alert(errorMessage(err, 'Erro ao desativar serviço.'));
     }
   }
 
@@ -255,7 +269,7 @@ function TreatmentItem({ treatment, onUpdated }: { treatment: Treatment; onUpdat
             />
           </label>
         </div>
-        {error && <p style={{ color: '#c0392b', fontSize: '0.8rem', margin: '0.4rem 0 0' }}>{error}</p>}
+        {error && <div className="alert-error" style={{ margin: '0.6rem 0 0' }}>{error}</div>}
       </div>
 
       <div style={{ display: 'flex', gap: '0.4rem', alignSelf: 'flex-start' }}>

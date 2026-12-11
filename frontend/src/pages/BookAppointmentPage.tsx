@@ -236,7 +236,7 @@ export function BookAppointmentPage({ onBooked }: { onBooked: () => void }) {
         >
           {saving ? (
             <>
-              <span className="spinner" style={{ width: '16px', height: '16px', borderTopColor: '#fff' }} />
+              <span className="spinner spinner-on-primary" />
               <span>Confirmando seu agendamento...</span>
             </>
           ) : (

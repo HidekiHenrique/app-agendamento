@@ -4,6 +4,8 @@ import { clientsApi } from '../api/resources';
 import type { Client } from '../api/types';
 import { errorMessage } from '../utils/errors';
 import { formatPhone, isValidOptionalPhone, PHONE_MESSAGE } from '../utils/phone';
+import { useFeedback } from '../components/Feedback';
+import { validateForm } from '../utils/formValidation';
 
 const MIN_PASSWORD_LENGTH = 8;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -15,6 +17,7 @@ export function ClientsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showForm, setShowForm] = useState(false);
+  const { notify } = useFeedback();
 
   // Espera a pessoa parar de digitar antes de buscar
   useEffect(() => {
@@ -57,6 +60,7 @@ export function ClientsPage() {
         <ClientForm
           onSaved={() => {
             setShowForm(false);
+            notify('Cliente cadastrada.');
             load();
           }}
           onCancel={() => setShowForm(false)}
@@ -122,6 +126,12 @@ function ClientForm({
     e.preventDefault();
     setError('');
 
+    const invalid = validateForm(e.currentTarget as HTMLFormElement);
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
+
     if (!isValidOptionalPhone(phone)) {
       setError(PHONE_MESSAGE);
       return;
@@ -154,7 +164,7 @@ function ClientForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="card" style={isEdit ? styles.editBox : styles.formBox}>
+    <form onSubmit={handleSubmit} noValidate className="card" style={isEdit ? styles.editBox : styles.formBox}>
       <div style={styles.formBoxHeader}>
         <h4 style={{ margin: 0, fontSize: '0.95rem', color: 'var(--color-primary)' }}>
           {isEdit ? 'Editar Cliente' : 'Cadastrar Cliente Manualmente'}
@@ -233,6 +243,7 @@ function ClientItem({ client, onUpdated }: { client: Client; onUpdated: () => vo
   const [password, setPassword] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const { notify } = useFeedback();
 
   function closeCredentials() {
     setEditingCredentials(false);
@@ -244,6 +255,12 @@ function ClientItem({ client, onUpdated }: { client: Client; onUpdated: () => vo
     e.preventDefault();
     setError('');
 
+    const invalid = validateForm(e.currentTarget as HTMLFormElement);
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
+
     if (password.length < MIN_PASSWORD_LENGTH) {
       setError(`A senha deve ter no mínimo ${MIN_PASSWORD_LENGTH} caracteres.`);
       return;
@@ -252,7 +269,7 @@ function ClientItem({ client, onUpdated }: { client: Client; onUpdated: () => vo
     setSaving(true);
     try {
       await clientsApi.setCredentials(client.id, { email: email.trim(), password });
-      alert('Acesso online vinculado com sucesso para esta cliente!');
+      notify(`Acesso online ativado para ${client.name}.`);
       closeCredentials();
       onUpdated();
     } catch (err) {
@@ -315,6 +332,7 @@ function ClientItem({ client, onUpdated }: { client: Client; onUpdated: () => vo
           client={client}
           onSaved={() => {
             setEditingData(false);
+            notify('Alterações salvas.');
             onUpdated();
           }}
           onCancel={() => setEditingData(false)}
@@ -322,7 +340,7 @@ function ClientItem({ client, onUpdated }: { client: Client; onUpdated: () => vo
       )}
 
       {editingCredentials && (
-        <form onSubmit={handleSaveCredentials} style={styles.credentialsBox}>
+        <form onSubmit={handleSaveCredentials} noValidate style={styles.credentialsBox}>
           <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-primary)' }}>
             Definir e-mail e senha de acesso para {client.name}:
           </div>
@@ -360,7 +378,7 @@ function ClientItem({ client, onUpdated }: { client: Client; onUpdated: () => vo
               </button>
             </div>
           </div>
-          {error && <p style={{ color: '#c0392b', fontSize: '0.8rem', margin: '0.5rem 0 0' }}>{error}</p>}
+          {error && <div className="alert-error" style={{ margin: '0.6rem 0 0' }}>{error}</div>}
         </form>
       )}
     </div>
