@@ -39,6 +39,8 @@ No ar desde 10/12/2026:
 
 ### 3. Melhorias
 
+- [x] **Ícone para a Tela de Início do iPhone** (11/12/2026). Logo sobre fundo branco em `frontend/public/` (`apple-touch-icon.png` 180×180 e ícones 192/512 para Android), `manifest.webmanifest` com nome "Selma Sanches" e abertura em tela cheia. Gerados do `src/assets/logo.svg` com `rsvg-convert` + `magick`; se o logo mudar, gerar de novo.
+  - [ ] **Depois do deploy, a admin remove o atalho antigo e adiciona de novo** (Safari → Compartilhar → Adicionar à Tela de Início). Em tela cheia, o app tem armazenamento separado do Safari: ela precisa fazer login uma vez dentro do atalho.
 - [ ] **Atualizar o NestJS (10 → 11/12).** Restam 4 vulnerabilidades moderadas que só somem com ele: SSE no `@nestjs/core` e `file-type` (validador de upload). O app não usa nenhum dos dois, então não são exploráveis hoje. O `package.json` tem `overrides` forçando `body-parser`, `multer` e `qs` corrigidos; revisar ao atualizar (talvez não sejam mais necessários).
 - [ ] **Cadastro público aberto:** qualquer pessoa cria conta de cliente e agenda. Como hoje só a administradora usa, avaliar desligar cadastro e agendamento pela cliente.
 - [ ] **Testes automatizados.** Hoje não há nenhum; tudo foi testado manualmente contra a API.
