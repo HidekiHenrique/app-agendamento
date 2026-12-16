@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { appointmentsApi, timeBlocksApi, treatmentsApi } from '../api/resources';
-import type { Appointment, Client, TimeBlock, Treatment } from '../api/types';
+import type { Appointment, Client, PaymentMethod, TimeBlock, Treatment } from '../api/types';
 import { errorMessage } from '../utils/errors';
 import { capitalize, formatCalendarDate, formatPrice, formatTime, todayISO } from '../utils/format';
 import { STATUS_LABEL } from '../utils/status';
+import { PAYMENT_OPTIONS, paymentLabel } from '../utils/payment';
 import { formatPhone } from '../utils/phone';
 import { WhatsAppButton } from '../components/WhatsAppButton';
 import { ClientPicker } from '../components/ClientPicker';
@@ -156,15 +157,40 @@ function DaySchedule({ date }: { date: string }) {
   const who = (appointment: Appointment) =>
     `${appointment.client?.name || 'Cliente'} às ${formatTime(appointment.startsAt)}`;
 
-  async function complete(appointment: Appointment) {
-    try {
-      await appointmentsApi.updateStatus(appointment.id, 'completed');
-      notify('Atendimento concluído.');
-      loadSchedule();
-    } catch (err) {
-      notify(errorMessage(err, 'Erro ao concluir atendimento.'), 'error');
-    }
-  }
+  const paymentChoice = (initial?: PaymentMethod | null): ConfirmOptions['choice'] => ({
+    label: 'Forma de pagamento',
+    options: PAYMENT_OPTIONS,
+    initial: initial ?? undefined,
+    requiredMessage: 'Escolha a forma de pagamento.',
+  });
+
+  const complete = (appointment: Appointment) =>
+    confirmAction(
+      {
+        title: 'Concluir atendimento',
+        message: `${who(appointment)} · ${formatPrice(appointment.chargedPrice)}`,
+        choice: paymentChoice(),
+        confirmLabel: 'Concluir',
+        busyLabel: 'Concluindo...',
+        action: (method) => appointmentsApi.complete(appointment.id, method as PaymentMethod),
+        errorFallback: 'Erro ao concluir atendimento.',
+      },
+      'Atendimento concluído.',
+    );
+
+  const changePayment = (appointment: Appointment) =>
+    confirmAction(
+      {
+        title: appointment.paymentMethod ? 'Alterar pagamento' : 'Informar pagamento',
+        message: `${who(appointment)} · ${formatPrice(appointment.chargedPrice)}`,
+        choice: paymentChoice(appointment.paymentMethod),
+        confirmLabel: 'Salvar',
+        busyLabel: 'Salvando...',
+        action: (method) => appointmentsApi.complete(appointment.id, method as PaymentMethod),
+        errorFallback: 'Erro ao salvar a forma de pagamento.',
+      },
+      'Forma de pagamento salva.',
+    );
 
   const cancel = (appointment: Appointment) =>
     confirmAction(
@@ -319,7 +345,10 @@ function DaySchedule({ date }: { date: string }) {
                 </div>
                 <div style={styles.treatmentInfo}>
                   <span style={{ color: 'var(--color-primary)', fontWeight: 500 }}>{appointment.treatment.name}</span>
-                  <span style={{ color: 'var(--color-text-muted)' }}> · {formatPrice(appointment.chargedPrice)}</span>
+                  <span style={{ color: 'var(--color-text-muted)' }}>
+                    {' '}· {formatPrice(appointment.chargedPrice)}
+                    {appointment.status === 'completed' && ` · ${paymentLabel(appointment.paymentMethod)}`}
+                  </span>
                 </div>
                 {appointment.notes && <p style={styles.notesText}>Obs: {appointment.notes}</p>}
               </div>
@@ -337,6 +366,11 @@ function DaySchedule({ date }: { date: string }) {
                 ) : (
                   <>
                     <span className={`badge badge-${appointment.status}`}>{STATUS_LABEL[appointment.status]}</span>
+                    {appointment.status === 'completed' && (
+                      <button onClick={() => changePayment(appointment)} className="btn btn-outline" style={styles.smallButton}>
+                        {appointment.paymentMethod ? 'Alterar pagamento' : 'Informar pagamento'}
+                      </button>
+                    )}
                     {appointment.status === 'canceled' && (
                       <button onClick={() => reactivate(appointment)} className="btn btn-outline" style={styles.smallButton}>
                         Reativar

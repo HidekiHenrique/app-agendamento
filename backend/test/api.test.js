@@ -313,7 +313,7 @@ test('reativar agendamento cancelado checa conflito', async () => {
   assert.equal(taken.status, 201);
 
   assert.equal((await admin('PATCH', `/appointments/${ctx.ownAppointmentId}/status`, { status: 'scheduled' })).status, 400);
-  assert.equal((await admin('PATCH', '/appointments/999999999/status', { status: 'completed' })).status, 404);
+  assert.equal((await admin('PATCH', '/appointments/999999999/status', { status: 'completed', paymentMethod: 'pix' })).status, 404);
 
   // Liberado o horário, a reativação passa (botão "Reativar" da agenda)
   assert.equal((await admin('PATCH', `/appointments/${taken.body.id}/status`, { status: 'canceled' })).status, 200);
@@ -323,8 +323,23 @@ test('reativar agendamento cancelado checa conflito', async () => {
 });
 
 test('agenda, histórico e extrato da administradora', async () => {
-  const done = await admin('PATCH', `/appointments/${ctx.adminAppointmentId}/status`, { status: 'completed' });
+  const statusPath = `/appointments/${ctx.adminAppointmentId}/status`;
+
+  // Concluir exige uma forma de pagamento válida
+  assert.equal((await admin('PATCH', statusPath, { status: 'completed' })).status, 400);
+  assert.equal((await admin('PATCH', statusPath, { status: 'completed', paymentMethod: 'cheque' })).status, 400);
+
+  const done = await admin('PATCH', statusPath, { status: 'completed', paymentMethod: 'cash' });
   assert.equal(done.status, 200);
+  assert.equal(done.body.paymentMethod, 'cash');
+
+  // Voltar para agendado apaga a forma; concluir de novo corrige
+  const reopened = await admin('PATCH', statusPath, { status: 'scheduled' });
+  assert.equal(reopened.body.paymentMethod, null);
+  assert.equal((await admin('PATCH', statusPath, { status: 'completed', paymentMethod: 'cash' })).status, 200);
+  const corrected = await admin('PATCH', statusPath, { status: 'completed', paymentMethod: 'pix' });
+  assert.equal(corrected.status, 200);
+  assert.equal(corrected.body.paymentMethod, 'pix');
 
   const day = await admin('GET', `/appointments?date=${DAY}`);
   assert.equal(day.status, 200);
@@ -346,6 +361,7 @@ test('agenda, histórico e extrato da administradora', async () => {
   assert.equal(summary.status, 200);
   assert.equal(summary.body.count, 1);
   assert.equal(summary.body.total, '160.00');
+  assert.deepEqual(summary.body.byPaymentMethod, [{ paymentMethod: 'pix', count: 1, total: '160.00' }]);
   assert.deepEqual(summary.body.byDay, [{ date: DAY, count: 1, total: '160.00' }]);
 });
 

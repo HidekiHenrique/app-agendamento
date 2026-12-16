@@ -31,6 +31,8 @@ export interface Treatment {
 
 export type AppointmentStatus = 'scheduled' | 'completed' | 'canceled';
 
+export type PaymentMethod = 'debit_card' | 'credit_card' | 'pix' | 'cash';
+
 export interface Appointment {
   id: number;
   clientId: number;
@@ -39,6 +41,7 @@ export interface Appointment {
   chargedPrice: string; // preço no momento em que foi agendado (Decimal, como texto)
   durationMin: number; // duração no momento em que foi agendado
   status: AppointmentStatus;
+  paymentMethod: PaymentMethod | null; // só nos concluídos; null nos concluídos antes de existir o campo
   notes: string | null;
   client?: Client;
   treatment: Treatment;
@@ -73,5 +76,7 @@ export interface AppointmentSummary {
   count: number;
   total: string;
   byTreatment: { treatmentId: number; name: string; count: number; total: string }[];
+  /** paymentMethod null = "Não informado". */
+  byPaymentMethod: { paymentMethod: PaymentMethod | null; count: number; total: string }[];
   byDay: { date: string; count: number; total: string }[];
 }

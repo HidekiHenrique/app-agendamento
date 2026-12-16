@@ -6,6 +6,7 @@ import { errorMessage } from '../utils/errors';
 import { capitalize, formatPrice, formatShortDate, formatTime, todayISO } from '../utils/format';
 import { addDays, addMonths, monthRange } from '../utils/period';
 import { STATUS_LABEL } from '../utils/status';
+import { paymentLabel } from '../utils/payment';
 
 type Preset = 'last30' | 'thisMonth' | 'lastMonth' | 'all' | 'custom';
 
@@ -155,7 +156,10 @@ export function HistoryPage() {
               <div style={{ fontWeight: 600 }}>{appointment.client?.name || 'Cliente'}</div>
               <div style={{ fontSize: '0.82rem' }}>
                 <span style={{ color: 'var(--color-primary)' }}>{appointment.treatment.name}</span>
-                <span style={{ color: 'var(--color-text-muted)' }}> · {formatPrice(appointment.chargedPrice)}</span>
+                <span style={{ color: 'var(--color-text-muted)' }}>
+                  {' '}· {formatPrice(appointment.chargedPrice)}
+                  {appointment.status === 'completed' && ` · ${paymentLabel(appointment.paymentMethod)}`}
+                </span>
               </div>
               {appointment.notes && <p style={styles.notes}>Obs: {appointment.notes}</p>}
             </div>

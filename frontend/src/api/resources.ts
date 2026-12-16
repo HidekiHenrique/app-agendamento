@@ -6,6 +6,7 @@ import type {
   AppointmentStatus,
   AvailableSlots,
   Client,
+  PaymentMethod,
   Session,
   TimeBlock,
   Treatment,
@@ -83,8 +84,12 @@ export const appointmentsApi = {
   create: (data: { clientId: number; treatmentId: number; startsAt: string; notes?: string }) =>
     api.post<Appointment>('/appointments', data),
 
-  updateStatus: (id: number, status: AppointmentStatus) =>
+  updateStatus: (id: number, status: Exclude<AppointmentStatus, 'completed'>) =>
     api.patch<Appointment>(`/appointments/${id}/status`, { status }),
+
+  /** Conclui o atendimento; se já estava concluído, corrige a forma de pagamento. */
+  complete: (id: number, paymentMethod: PaymentMethod) =>
+    api.patch<Appointment>(`/appointments/${id}/status`, { status: 'completed', paymentMethod }),
 
   // Cliente
   listMine: () => api.get<Appointment[]>('/appointments/me'),

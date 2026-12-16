@@ -106,9 +106,9 @@ Todas exigem `Authorization: Bearer <token>`, exceto as de `/auth`.
 | GET | `/appointments?date=2026-12-11` | admin | Agenda do dia |
 | GET | `/appointments?from=2026-12-06&to=2026-12-12` | admin | Agenda de um período (semana/mês, até 42 dias) |
 | GET | `/appointments/history?from=&to=&status=&clientId=&page=` | admin | Histórico paginado (30 por página), mais recente primeiro; filtros opcionais |
-| GET | `/appointments/summary?from=2026-12-01&to=2026-12-31` | admin | Extrato: total, por serviço e por dia, só dos concluídos, pelo valor cobrado (até 366 dias) |
+| GET | `/appointments/summary?from=2026-12-01&to=2026-12-31` | admin | Extrato: total, por serviço, por forma de pagamento e por dia, só dos concluídos, pelo valor cobrado (até 366 dias) |
 | POST | `/appointments` | admin | Agenda `{ clientId, treatmentId, startsAt, notes? }` |
-| PATCH | `/appointments/:id/status` | admin | `{ status: "scheduled" \| "completed" \| "canceled" }` |
+| PATCH | `/appointments/:id/status` | admin | `{ status: "scheduled" \| "completed" \| "canceled", paymentMethod? }`; ao concluir, `paymentMethod` é obrigatória: `"debit_card" \| "credit_card" \| "pix" \| "cash"`. Concluir de novo corrige a forma |
 | GET | `/appointments/me` | client | Meus agendamentos |
 | POST | `/appointments/me` | client | Agenda `{ treatmentId, startsAt, notes? }` |
 | PATCH | `/appointments/me/:id/cancel` | client | Cancela um agendamento futuro |

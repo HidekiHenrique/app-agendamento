@@ -20,8 +20,18 @@ export interface ConfirmOptions {
   cancelLabel?: string;
   /** Texto do botão enquanto a ação roda (ex: "Cancelando..."). */
   busyLabel?: string;
-  /** Executada ao confirmar; a janela espera terminar e mostra o erro, se houver. */
-  action?: () => Promise<unknown>;
+  /** Opções em botões; a pessoa precisa escolher uma para confirmar. */
+  choice?: {
+    label: string;
+    options: { value: string; label: string }[];
+    initial?: string;
+    requiredMessage: string;
+  };
+  /**
+   * Executada ao confirmar, com a opção escolhida (vazia se não houver
+   * `choice`); a janela espera terminar e mostra o erro, se houver.
+   */
+  action?: (choice: string) => Promise<unknown>;
   /** Mensagem de erro se a ação falhar sem uma mensagem própria. */
   errorFallback?: string;
 }
@@ -108,6 +118,7 @@ export function useFeedback() {
 function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose: (ok: boolean) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [choice, setChoice] = useState(options.choice?.initial ?? '');
   const cancelRef = useRef<HTMLButtonElement>(null);
 
   // Foco no "Voltar" (a opção segura), Esc fecha e a página atrás não rola.
@@ -129,6 +140,10 @@ function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose:
   }, [busy, onClose]);
 
   async function handleConfirm() {
+    if (options.choice && !choice) {
+      setError(options.choice.requiredMessage);
+      return;
+    }
     if (!options.action) {
       onClose(true);
       return;
@@ -136,7 +151,7 @@ function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose:
     setBusy(true);
     setError('');
     try {
-      await options.action();
+      await options.action(choice);
       onClose(true);
     } catch (err) {
       setError(errorMessage(err, options.errorFallback ?? 'Não foi possível concluir. Tente novamente.'));
@@ -157,6 +172,27 @@ function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose:
           {options.title}
         </h3>
         <p className="modal-message">{options.message}</p>
+
+        {options.choice && (
+          <fieldset className="choice-group" disabled={busy}>
+            <legend className="input-label">{options.choice.label}</legend>
+            {options.choice.options.map((option) => (
+              <label key={option.value} className="choice-option">
+                <input
+                  type="radio"
+                  name="confirm-dialog-choice"
+                  value={option.value}
+                  checked={choice === option.value}
+                  onChange={() => {
+                    setChoice(option.value);
+                    setError('');
+                  }}
+                />
+                <span>{option.label}</span>
+              </label>
+            ))}
+          </fieldset>
+        )}
 
         {error && <div className="alert-error">{error}</div>}
 

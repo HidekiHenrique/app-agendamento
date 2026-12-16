@@ -407,6 +407,63 @@ input.input-field:-webkit-autofill:focus {
   margin-bottom: 1.25rem;
 }
 
+/* Opções em botões dentro da janela (radios por baixo, para teclado e leitor de tela) */
+.choice-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+
+.choice-group legend {
+  padding: 0;
+  margin-bottom: 0.5rem;
+}
+
+.choice-option {
+  position: relative;
+  cursor: pointer;
+}
+
+.choice-option input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.choice-option span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 44px;
+  padding: 0.5rem;
+  text-align: center;
+  font-size: 0.85rem;
+  border: 1px solid #D8D8D8;
+  border-radius: var(--radius-sm);
+  transition: var(--transition);
+}
+
+.choice-option input:checked + span {
+  background: var(--color-primary-subtle);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.choice-option input:focus-visible + span {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 .modal-actions {
   display: flex;
   gap: 0.75rem;

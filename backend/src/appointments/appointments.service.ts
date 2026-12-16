@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, Treatment } from '@prisma/client';
+import { PaymentMethod, Prisma, Treatment } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { PUBLIC_CLIENT_SELECT } from '../common/client-select';
 import { addMinutes, dayBounds, localInstant, localParts, overlaps, rangeBounds, toDate } from '../common/local-time';
@@ -89,13 +89,18 @@ export class AppointmentsService {
 
   /**
    * Extrato: soma dos atendimentos CONCLUÍDOS no período, com o total por
-   * serviço e por dia. Usa o preço cobrado (chargedPrice), não o preço atual.
+   * serviço, por forma de pagamento e por dia. Usa o preço cobrado (chargedPrice), não o preço atual.
    */
   async summary(from: string, to: string) {
     const { start, end } = rangeBounds(from, to, SUMMARY_MAX_DAYS);
     const appointments = await this.prisma.appointment.findMany({
       where: { status: 'completed', startsAt: { gte: start, lte: end } },
-      select: { startsAt: true, chargedPrice: true, treatment: { select: { id: true, name: true } } },
+      select: {
+        startsAt: true,
+        chargedPrice: true,
+        paymentMethod: true,
+        treatment: { select: { id: true, name: true } },
+      },
       orderBy: { startsAt: 'asc' },
     });
 
@@ -103,6 +108,11 @@ export class AppointmentsService {
     const zero = new Prisma.Decimal(0);
     let total = zero;
     const byTreatment = new Map<number, { treatmentId: number; name: string; count: number; total: Prisma.Decimal }>();
+    // Chave null = concluído antes de existir a forma de pagamento ("Não informado").
+    const byPaymentMethod = new Map<
+      PaymentMethod | null,
+      { paymentMethod: PaymentMethod | null; count: number; total: Prisma.Decimal }
+    >();
     const byDay = new Map<string, { date: string; count: number; total: Prisma.Decimal }>();
 
     for (const a of appointments) {
@@ -110,6 +120,9 @@ export class AppointmentsService {
 
       const t = byTreatment.get(a.treatment.id) ?? { treatmentId: a.treatment.id, name: a.treatment.name, count: 0, total: zero };
       byTreatment.set(a.treatment.id, { ...t, count: t.count + 1, total: t.total.plus(a.chargedPrice) });
+
+      const p = byPaymentMethod.get(a.paymentMethod) ?? { paymentMethod: a.paymentMethod, count: 0, total: zero };
+      byPaymentMethod.set(a.paymentMethod, { ...p, count: p.count + 1, total: p.total.plus(a.chargedPrice) });
 
       const date = localParts(a.startsAt).date;
       const d = byDay.get(date) ?? { date, count: 0, total: zero };
@@ -125,6 +138,13 @@ export class AppointmentsService {
       byTreatment: [...byTreatment.values()]
         .sort((a, b) => b.total.comparedTo(a.total))
         .map((t) => ({ ...t, total: money(t.total) })),
+      // Maior total primeiro; "Não informado" sempre por último.
+      byPaymentMethod: [...byPaymentMethod.values()]
+        .sort(
+          (a, b) =>
+            Number(a.paymentMethod === null) - Number(b.paymentMethod === null) || b.total.comparedTo(a.total),
+        )
+        .map((p) => ({ ...p, total: money(p.total) })),
       byDay: [...byDay.values()].map((d) => ({ ...d, total: money(d.total) })),
     };
   }
@@ -198,20 +218,21 @@ export class AppointmentsService {
   }
 
   /**
-   * Atualização de status pela administradora (concluir, cancelar, reativar)
+   * Atualização de status pela administradora (concluir, cancelar, reativar).
+   * Concluir de novo um atendimento já concluído corrige a forma de pagamento.
    */
-  async updateStatus(id: number, { status }: UpdateStatusDto) {
+  async updateStatus(id: number, { status, paymentMethod }: UpdateStatusDto) {
     const appointment = await this.findOrFail(id);
 
     const reactivating = appointment.status === 'canceled' && status !== 'canceled';
     if (!reactivating) {
-      return this.setStatus(this.prisma, id, status);
+      return this.setStatus(this.prisma, id, status, paymentMethod);
     }
 
     // Enquanto estava cancelado, o horário pode ter sido ocupado por outra pessoa.
     return this.withScheduleLock(async (tx) => {
       await this.assertNoConflict(tx, appointment.startsAt, endOf(appointment), id);
-      return this.setStatus(tx, id, status);
+      return this.setStatus(tx, id, status, paymentMethod);
     });
   }
 
@@ -280,8 +301,13 @@ export class AppointmentsService {
     });
   }
 
-  private setStatus(db: Tx, id: number, status: UpdateStatusDto['status']) {
-    return db.appointment.update({ where: { id }, data: { status }, include: APPOINTMENT_INCLUDE });
+  /** Só atendimento concluído tem forma de pagamento; nos demais ela é apagada. */
+  private setStatus(db: Tx, id: number, status: UpdateStatusDto['status'], paymentMethod?: PaymentMethod) {
+    return db.appointment.update({
+      where: { id },
+      data: { status, paymentMethod: status === 'completed' ? paymentMethod : null },
+      include: APPOINTMENT_INCLUDE,
+    });
   }
 
   private async findOrFail(id: number) {
