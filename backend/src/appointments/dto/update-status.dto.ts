@@ -1,7 +1,12 @@
-import { IsEnum } from 'class-validator';
-import { AppointmentStatus } from '@prisma/client';
+import { IsEnum, ValidateIf } from 'class-validator';
+import { AppointmentStatus, PaymentMethod } from '@prisma/client';
 
 export class UpdateStatusDto {
-  @IsEnum(AppointmentStatus)
+  @IsEnum(AppointmentStatus, { message: 'Status inválido.' })
   status: AppointmentStatus;
+
+  /** Obrigatória ao concluir; nos outros status é ignorada. */
+  @ValidateIf((data: UpdateStatusDto) => data.status === 'completed')
+  @IsEnum(PaymentMethod, { message: 'Escolha a forma de pagamento.' })
+  paymentMethod?: PaymentMethod;
 }

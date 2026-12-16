@@ -5,6 +5,7 @@ import type { AppointmentSummary } from '../api/types';
 import { errorMessage } from '../utils/errors';
 import { capitalize, formatCalendarDate, formatPrice, todayISO } from '../utils/format';
 import { addDays, addMonths, monthRange, weekRange } from '../utils/period';
+import { paymentLabel } from '../utils/payment';
 
 type Mode = 'day' | 'week' | 'month' | 'custom';
 
@@ -157,6 +158,17 @@ export function StatementPage() {
 
       {summary && summary.count > 0 && (
         <>
+          <Section title="Por forma de pagamento">
+            {summary.byPaymentMethod.map((row) => (
+              <Row
+                key={row.paymentMethod ?? 'none'}
+                label={paymentLabel(row.paymentMethod)}
+                count={row.count}
+                total={row.total}
+              />
+            ))}
+          </Section>
+
           <Section title="Por serviço">
             {summary.byTreatment.map((row) => (
               <Row key={row.treatmentId} label={row.name} count={row.count} total={row.total} />

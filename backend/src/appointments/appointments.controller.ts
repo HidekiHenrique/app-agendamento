@@ -79,7 +79,7 @@ export class AppointmentsController {
     return this.appointmentsService.createByAdmin(data);
   }
 
-  /** PATCH /appointments/:id/status  { status: "completed" } */
+  /** PATCH /appointments/:id/status  { status: "completed", paymentMethod: "pix" } */
   @Patch(':id/status')
   @Roles('admin')
   updateStatus(@Param('id', ParseIntPipe) id: number, @Body() data: UpdateStatusDto) {

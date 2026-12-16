@@ -42,22 +42,32 @@ enum AppointmentStatus {
   canceled
 }
 
+enum PaymentMethod {
+  debit_card
+  credit_card
+  pix
+  cash
+}
+
 model Appointment {
-  id           Int               @id @default(autoincrement())
-  client       Client            @relation(fields: [clientId], references: [id])
-  clientId     Int
-  treatment    Treatment         @relation(fields: [treatmentId], references: [id])
-  treatmentId  Int
-  startsAt     DateTime // início do atendimento
+  id            Int               @id @default(autoincrement())
+  client        Client            @relation(fields: [clientId], references: [id])
+  clientId      Int
+  treatment     Treatment         @relation(fields: [treatmentId], references: [id])
+  treatmentId   Int
+  startsAt      DateTime // início do atendimento
   // "Snapshot" do preço e duração no momento da criação. Guardamos aqui
   // (em vez de só olhar pra Treatment) porque o preço do serviço pode mudar
   // depois - um agendamento já concluído/pago não pode "mudar de valor"
   // retroativamente só porque o preço da tabela de serviços foi atualizado.
-  chargedPrice Decimal           @db.Decimal(10, 2)
-  durationMin  Int
-  status       AppointmentStatus @default(scheduled)
-  notes        String?
-  createdAt    DateTime          @default(now())
+  chargedPrice  Decimal           @db.Decimal(10, 2)
+  durationMin   Int
+  status        AppointmentStatus @default(scheduled)
+  // Preenchida ao concluir. Fica nula nos não concluídos e nos que foram
+  // concluídos antes de 16/12/2026, quando o campo ainda não existia.
+  paymentMethod PaymentMethod?
+  notes         String?
+  createdAt     DateTime          @default(now())
 
   // Agenda do dia e checagem de conflito filtram por horário
   @@index([startsAt])

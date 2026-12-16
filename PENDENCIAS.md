@@ -1,6 +1,6 @@
 # Pendências e histórico do projeto
 
-Última atualização: 11/12/2026. Tudo integrado na `main` (até o PR #8). App publicado na Vercel; testes da API rodados contra a produção em 11/12, todos passando.
+Última atualização: 16/12/2026. Integrado na `main` até o PR #9. App publicado na Vercel; testes da API rodados contra a produção em 11/12, todos passando.
 
 ---
 
@@ -52,6 +52,13 @@ No ar desde 10/12/2026:
 - [x] **Reativar agendamento cancelado pela tela** (11/12/2026): botão "Reativar" na agenda do dia; se o horário foi ocupado enquanto estava cancelado, a mensagem do backend aparece.
 - [x] **Nada com a cara padrão do navegador** (11/12/2026): confirmações numa janela do app (`components/Feedback.tsx`, `useFeedback().confirm`), avisos rápidos de sucesso/erro (`notify`) no lugar de `alert()`, validação dos formulários com mensagens do app (`utils/formValidation.ts` + `noValidate`), sem dicas flutuantes (`title`). As roletas de data/hora/lista continuam as do sistema (melhores no iPhone), mas a caixa segue o visual do app.
 - [ ] **Histórico do git:** o ID do projeto Supabase antigo está no commit `c366638` (repositório público). O projeto foi apagado, então o ID não aponta para mais nada; não é preciso reescrever o histórico.
+
+### 4. Funcionalidades novas
+
+- [ ] **Forma de pagamento ao concluir** (pedido em 11/12/2026, implementado em 16/12/2026 no branch `feat/forma-de-pagamento`). "Concluir" abre a janela do app com Pix, cartão de crédito, cartão de débito e dinheiro; a escolha é obrigatória. Na agenda do dia, "Alterar pagamento" corrige depois. O extrato mostra o total por forma; os concluídos antes disso aparecem como "Não informado".
+  - [x] Migration `20261216120000_payment_method` aplicada na produção em 16/12/2026.
+  - [x] `npm test` contra o Supabase em 16/12/2026: 14 testes passando; contadores de ID realinhados.
+  - [ ] Publicar (merge na `main`).
 
 ---
 
