@@ -7,6 +7,8 @@ import { capitalize, formatPrice, formatShortDate, formatTime, todayISO } from '
 import { addDays, addMonths, monthRange } from '../utils/period';
 import { STATUS_LABEL } from '../utils/status';
 import { paymentLabel } from '../utils/payment';
+import { PageHeader } from '../components/PageHeader';
+import { EmptyState } from '../components/ListStatus';
 
 type Preset = 'last30' | 'thisMonth' | 'lastMonth' | 'all' | 'custom';
 
@@ -79,12 +81,10 @@ export function HistoryPage() {
 
   return (
     <div>
-      <div style={styles.topHeader}>
-        <h2 style={{ fontSize: '1.35rem', fontWeight: 500, margin: 0 }}>Histórico</h2>
-        <p style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem', margin: '0.2rem 0 0' }}>
-          Todos os agendamentos, do mais recente para o mais antigo
-        </p>
-      </div>
+      <PageHeader
+        title="Histórico"
+        subtitle="Todos os agendamentos, do mais recente para o mais antigo"
+      />
 
       <div className="card" style={styles.filters}>
         <div style={styles.filterRow}>
@@ -134,13 +134,7 @@ export function HistoryPage() {
       </p>
 
       <div style={styles.list}>
-        {!loading && items.length === 0 && (
-          <div style={styles.emptyBox}>
-            <p style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>
-              Nenhum agendamento com esses filtros.
-            </p>
-          </div>
-        )}
+        {!loading && items.length === 0 && <EmptyState>Nenhum agendamento com esses filtros.</EmptyState>}
 
         {items.map((appointment) => (
           <div
@@ -180,12 +174,6 @@ export function HistoryPage() {
 }
 
 const styles = {
-  topHeader: {
-    textAlign: 'center' as const,
-    marginBottom: '1rem',
-    borderBottom: '1px solid var(--color-border-subtle)',
-    paddingBottom: '0.75rem',
-  },
   filters: {
     marginBottom: '1rem',
     padding: '1rem 1.25rem',
@@ -224,12 +212,5 @@ const styles = {
     color: 'var(--color-text-muted)',
     fontStyle: 'italic' as const,
     margin: '0.2rem 0 0',
-  },
-  emptyBox: {
-    padding: '2.5rem 1.5rem',
-    textAlign: 'center' as const,
-    background: 'var(--color-surface)',
-    border: '1px dashed var(--color-border)',
-    borderRadius: 'var(--radius-md)',
   },
 };

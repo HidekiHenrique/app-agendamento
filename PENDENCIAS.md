@@ -1,6 +1,6 @@
 # Pendências e histórico do projeto
 
-Última atualização: 16/12/2026. Integrado na `main` até o PR #9. App publicado na Vercel; testes da API rodados contra a produção em 11/12, todos passando.
+Última atualização: 16/12/2026. Integrado na `main` até o PR #10. App publicado na Vercel; testes da API rodados contra a produção em 11/12, todos passando.
 
 ---
 
@@ -55,10 +55,10 @@ No ar desde 10/12/2026:
 
 ### 4. Funcionalidades novas
 
-- [ ] **Forma de pagamento ao concluir** (pedido em 11/12/2026, implementado em 16/12/2026 no branch `feat/forma-de-pagamento`). "Concluir" abre a janela do app com Pix, cartão de crédito, cartão de débito e dinheiro; a escolha é obrigatória. Na agenda do dia, "Alterar pagamento" corrige depois. O extrato mostra o total por forma; os concluídos antes disso aparecem como "Não informado".
+- [x] **Forma de pagamento ao concluir** (pedido em 11/12/2026, implementado em 16/12/2026 no branch `feat/forma-de-pagamento`). "Concluir" abre a janela do app com Pix, cartão de crédito, cartão de débito e dinheiro; a escolha é obrigatória. Na agenda do dia, "Alterar pagamento" corrige depois. O extrato mostra o total por forma; os concluídos antes disso aparecem como "Não informado".
   - [x] Migration `20261216120000_payment_method` aplicada na produção em 16/12/2026.
   - [x] `npm test` contra o Supabase em 16/12/2026: 14 testes passando; contadores de ID realinhados.
-  - [ ] Publicar (merge na `main`).
+  - [x] Publicado em 16/12/2026 (PR #10).
 
 ---
 

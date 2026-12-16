@@ -6,6 +6,8 @@ import { errorMessage } from '../utils/errors';
 import { capitalize, formatCalendarDate, formatPrice, todayISO } from '../utils/format';
 import { addDays, addMonths, monthRange, weekRange } from '../utils/period';
 import { paymentLabel } from '../utils/payment';
+import { PageHeader } from '../components/PageHeader';
+import { EmptyState } from '../components/ListStatus';
 
 type Mode = 'day' | 'week' | 'month' | 'custom';
 
@@ -72,12 +74,10 @@ export function StatementPage() {
 
   return (
     <div>
-      <div style={styles.topHeader}>
-        <h2 style={{ fontSize: '1.35rem', fontWeight: 500, margin: 0 }}>Extrato</h2>
-        <p style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem', margin: '0.2rem 0 0' }}>
-          Soma dos atendimentos concluídos, pelo valor cobrado
-        </p>
-      </div>
+      <PageHeader
+        title="Extrato"
+        subtitle="Soma dos atendimentos concluídos, pelo valor cobrado"
+      />
 
       <div className="card" style={styles.filters}>
         <div style={styles.modeToggle} role="tablist" aria-label="Período do extrato">
@@ -149,11 +149,7 @@ export function StatementPage() {
       </div>
 
       {summary && summary.count === 0 && !loading && (
-        <div style={styles.emptyBox}>
-          <p style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>
-            Nenhum atendimento concluído nesse período.
-          </p>
-        </div>
+        <EmptyState>Nenhum atendimento concluído nesse período.</EmptyState>
       )}
 
       {summary && summary.count > 0 && (
@@ -226,12 +222,6 @@ function Row({ label, count, total }: { label: string; count: number; total: str
 }
 
 const styles = {
-  topHeader: {
-    textAlign: 'center' as const,
-    marginBottom: '1rem',
-    borderBottom: '1px solid var(--color-border-subtle)',
-    paddingBottom: '0.75rem',
-  },
   filters: {
     marginBottom: '1rem',
     padding: '1rem 1.25rem',
@@ -317,12 +307,5 @@ const styles = {
     padding: '0.45rem 0',
     borderBottom: '1px solid var(--color-border-subtle)',
     fontSize: '0.85rem',
-  },
-  emptyBox: {
-    padding: '2.5rem 1.5rem',
-    textAlign: 'center' as const,
-    background: 'var(--color-surface)',
-    border: '1px dashed var(--color-border)',
-    borderRadius: 'var(--radius-md)',
   },
 };
