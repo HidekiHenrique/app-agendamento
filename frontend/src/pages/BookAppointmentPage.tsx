@@ -36,15 +36,22 @@ export function BookAppointmentPage({ onBooked }: { onBooked: () => void }) {
     setSelectedTime('');
     if (!selectedTreatment || !date) {
       setSlots([]);
+      setLoadingSlots(false);
       return;
     }
 
+    // Se a data ou o serviço mudar antes da resposta, ela é descartada (senão
+    // os horários de um dia apareceriam com a data de outro).
+    let active = true;
     setLoadingSlots(true);
     appointmentsApi
       .getAvailableSlots(selectedTreatment.id, date)
-      .then((res) => setSlots(res.slots))
-      .catch((err) => setError(errorMessage(err, 'Erro ao buscar horários.')))
-      .finally(() => setLoadingSlots(false));
+      .then((res) => active && setSlots(res.slots))
+      .catch((err) => active && setError(errorMessage(err, 'Erro ao buscar horários.')))
+      .finally(() => active && setLoadingSlots(false));
+    return () => {
+      active = false;
+    };
   }, [selectedTreatment, date]);
 
   async function handleConfirm() {
