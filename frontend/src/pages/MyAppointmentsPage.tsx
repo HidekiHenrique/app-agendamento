@@ -5,6 +5,8 @@ import { errorMessage } from '../utils/errors';
 import { formatPrice, formatShortDate, formatTime } from '../utils/format';
 import { STATUS_LABEL } from '../utils/status';
 import { useFeedback } from '../components/Feedback';
+import { PageHeader } from '../components/PageHeader';
+import { EmptyState, Loading } from '../components/ListStatus';
 
 export function MyAppointmentsPage({ onNewAppointment }: { onNewAppointment: () => void }) {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -50,29 +52,18 @@ export function MyAppointmentsPage({ onNewAppointment }: { onNewAppointment: () 
 
   return (
     <div>
-      <div style={styles.topHeader}>
-        <div>
-          <h2 style={{ fontSize: '1.35rem', fontWeight: 500, margin: 0 }}>Meus Agendamentos</h2>
-          <p style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem', margin: '0.2rem 0 0' }}>
-            Acompanhe seus horários marcados e histórico
-          </p>
-        </div>
+      <PageHeader title="Meus Agendamentos" subtitle="Acompanhe seus horários marcados e histórico" align="left">
         <button onClick={onNewAppointment} className="btn btn-primary" style={{ padding: '0.5rem 1rem', fontSize: '0.85rem' }}>
           + Novo Horário
         </button>
-      </div>
+      </PageHeader>
 
       {error && <div className="alert-error">{error}</div>}
 
-      {loading && (
-        <div style={styles.loadingBox}>
-          <span className="spinner" />
-          <span style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>Carregando seus atendimentos...</span>
-        </div>
-      )}
+      {loading && <Loading label="Carregando seus atendimentos..." />}
 
       {!loading && appointments.length === 0 && (
-        <div style={styles.emptyBox}>
+        <EmptyState>
           <h3 style={{ fontSize: '1.1rem', color: 'var(--color-text-main)', marginBottom: '0.3rem' }}>
             Nenhum agendamento encontrado
           </h3>
@@ -82,7 +73,7 @@ export function MyAppointmentsPage({ onNewAppointment }: { onNewAppointment: () 
           <button onClick={onNewAppointment} className="btn btn-primary">
             Agendar Agora
           </button>
-        </div>
+        </EmptyState>
       )}
 
       {/* Próximos Atendimentos */}
@@ -174,16 +165,6 @@ export function MyAppointmentsPage({ onNewAppointment }: { onNewAppointment: () 
 }
 
 const styles = {
-  topHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '1.5rem',
-    borderBottom: '1px solid var(--color-border-subtle)',
-    paddingBottom: '0.75rem',
-    flexWrap: 'wrap' as const,
-    gap: '0.75rem',
-  },
   subHeader: {
     display: 'flex',
     alignItems: 'center',
@@ -267,19 +248,5 @@ const styles = {
   cancelButton: {
     padding: '0.35rem 0.75rem',
     fontSize: '0.8rem',
-  },
-  loadingBox: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.6rem',
-    padding: '1.5rem',
-    justifyContent: 'center',
-  },
-  emptyBox: {
-    padding: '3rem 1.5rem',
-    textAlign: 'center' as const,
-    background: 'var(--color-surface)',
-    border: '1px dashed var(--color-border)',
-    borderRadius: 'var(--radius-md)',
   },
 };

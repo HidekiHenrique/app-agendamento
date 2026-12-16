@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
 import { appointmentsApi, timeBlocksApi, treatmentsApi } from '../api/resources';
 import type { Appointment, Client, PaymentMethod, TimeBlock, Treatment } from '../api/types';
 import { errorMessage } from '../utils/errors';
@@ -13,7 +12,10 @@ import { MonthView, WeekView } from '../components/CalendarViews';
 import { addDays, addMonths, weekRange } from '../utils/period';
 import { useFeedback } from '../components/Feedback';
 import type { ConfirmOptions } from '../components/Feedback';
-import { validateForm } from '../utils/formValidation';
+import { PageHeader } from '../components/PageHeader';
+import { EmptyState, Loading } from '../components/ListStatus';
+import { FormCard, FormRow } from '../components/FormCard';
+import { useFormSubmit } from '../utils/useFormSubmit';
 
 type View = 'day' | 'week' | 'month';
 
@@ -45,14 +47,7 @@ export function SchedulePage() {
 
   return (
     <div>
-      <div style={styles.topHeader}>
-        <div>
-          <h2 style={{ fontSize: '1.35rem', fontWeight: 500, margin: 0 }}>Agenda</h2>
-          <p style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem', margin: '0.2rem 0 0' }}>
-            {capitalize(subtitle)}
-          </p>
-        </div>
-
+      <PageHeader title="Agenda" subtitle={capitalize(subtitle)}>
         <div style={styles.viewToggle} role="tablist" aria-label="Visão da agenda">
           {(Object.keys(VIEW_LABEL) as View[]).map((option) => (
             <button
@@ -67,7 +62,7 @@ export function SchedulePage() {
             </button>
           ))}
         </div>
-      </div>
+      </PageHeader>
 
       <div style={styles.dateControlBar}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
@@ -278,12 +273,7 @@ function DaySchedule({ date }: { date: string }) {
         />
       )}
 
-      {loading && (
-        <div style={styles.loadingBox}>
-          <span className="spinner" />
-          <span style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>Carregando atendimentos...</span>
-        </div>
-      )}
+      {loading && <Loading label="Carregando atendimentos..." />}
 
       {/* Bloqueios do Dia */}
       {timeBlocks.length > 0 && (
@@ -312,11 +302,7 @@ function DaySchedule({ date }: { date: string }) {
       {/* Lista de Atendimentos */}
       <div style={styles.scheduleList}>
         {!loading && appointments.length === 0 && (
-          <div style={styles.emptyBox}>
-            <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>
-              Nenhum agendamento marcado para esta data.
-            </p>
-          </div>
+          <EmptyState>Nenhum agendamento marcado para esta data.</EmptyState>
         )}
 
         {appointments.map((appointment) => (
@@ -399,49 +385,30 @@ function NewTimeBlockForm({
   const [startTime, setStartTime] = useState('12:00');
   const [endTime, setEndTime] = useState('13:00');
   const [reason, setReason] = useState('');
-  const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    setError('');
-
-    const invalid = validateForm(e.currentTarget as HTMLFormElement);
-    if (invalid) {
-      setError(invalid);
-      return;
-    }
-
-    if (endTime <= startTime) {
-      setError('O horário final deve ser posterior ao horário inicial.');
-      return;
-    }
-
-    setSaving(true);
-    try {
+  const { saving, error, handleSubmit } = useFormSubmit({
+    validate: () => (endTime <= startTime ? 'O horário final deve ser posterior ao horário inicial.' : null),
+    save: async () => {
       await timeBlocksApi.create({
         startsAt: `${date}T${startTime}:00`,
         endsAt: `${date}T${endTime}:00`,
         reason: reason.trim() || undefined,
       });
       onCreated();
-    } catch (err) {
-      setError(errorMessage(err, 'Erro ao criar bloqueio.'));
-    } finally {
-      setSaving(false);
-    }
-  }
+    },
+    errorFallback: 'Erro ao criar bloqueio.',
+  });
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="card" style={styles.formBox}>
-      <div style={styles.formBoxHeader}>
-        <h4 style={{ margin: 0, fontSize: '0.95rem', color: 'var(--color-primary)' }}>
-          Bloquear Horário / Indisponibilidade
-        </h4>
-        <button type="button" onClick={onCancel} style={styles.closeButton}>✕</button>
-      </div>
-
-      <div style={styles.formRow}>
+    <FormCard
+      title="Bloquear Horário / Indisponibilidade"
+      submitLabel="Salvar Bloqueio"
+      saving={saving}
+      error={error}
+      onSubmit={handleSubmit}
+      onCancel={onCancel}
+    >
+      <FormRow>
         <div className="input-group" style={{ flex: '1 1 120px', margin: 0 }}>
           <label className="input-label">Início</label>
           <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} required className="input-field" />
@@ -461,17 +428,8 @@ function NewTimeBlockForm({
             className="input-field"
           />
         </div>
-      </div>
-
-      {error && <div className="alert-error" style={{ margin: '0.75rem 0 0' }}>{error}</div>}
-
-      <div style={styles.formActions}>
-        <button type="button" onClick={onCancel} className="btn btn-secondary">Cancelar</button>
-        <button type="submit" disabled={saving} className="btn btn-primary">
-          {saving ? 'Salvando...' : 'Salvar Bloqueio'}
-        </button>
-      </div>
-    </form>
+      </FormRow>
+    </FormCard>
   );
 }
 
@@ -489,46 +447,30 @@ function NewAppointmentForm({
   const [client, setClient] = useState<Client | null>(null);
   const [treatmentId, setTreatmentId] = useState('');
   const [time, setTime] = useState('09:00');
-  const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    setError('');
-    if (!client) {
-      setError('Busque e selecione a cliente.');
-      return;
-    }
-    const invalid = validateForm(e.currentTarget as HTMLFormElement);
-    if (invalid) {
-      setError(invalid);
-      return;
-    }
-    setSaving(true);
-    try {
+  const { saving, error, handleSubmit } = useFormSubmit({
+    validate: () => (client ? null : 'Busque e selecione a cliente.'),
+    save: async () => {
       await appointmentsApi.create({
-        clientId: client.id,
+        clientId: client!.id,
         treatmentId: Number(treatmentId),
         startsAt: `${date}T${time}:00`,
       });
       onCreated();
-    } catch (err) {
-      setError(errorMessage(err, 'Erro ao agendar horário.'));
-    } finally {
-      setSaving(false);
-    }
-  }
+    },
+    errorFallback: 'Erro ao agendar horário.',
+  });
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="card" style={styles.formBox}>
-      <div style={styles.formBoxHeader}>
-        <h4 style={{ margin: 0, fontSize: '0.95rem', color: 'var(--color-primary)' }}>
-          Agendar Atendimento Manualmente
-        </h4>
-        <button type="button" onClick={onCancel} style={styles.closeButton}>✕</button>
-      </div>
-
-      <div style={styles.formRow}>
+    <FormCard
+      title="Agendar Atendimento Manualmente"
+      submitLabel="Confirmar Agendamento"
+      saving={saving}
+      error={error}
+      onSubmit={handleSubmit}
+      onCancel={onCancel}
+    >
+      <FormRow>
         <div className="input-group" style={{ flex: '2 1 200px', margin: 0 }}>
           <label className="input-label">Cliente</label>
           <ClientPicker selected={client} onSelect={setClient} />
@@ -550,29 +492,12 @@ function NewAppointmentForm({
           <label className="input-label">Horário</label>
           <input type="time" value={time} onChange={(e) => setTime(e.target.value)} required className="input-field" />
         </div>
-      </div>
-
-      {error && <div className="alert-error" style={{ margin: '0.75rem 0 0' }}>{error}</div>}
-
-      <div style={styles.formActions}>
-        <button type="button" onClick={onCancel} className="btn btn-secondary">Cancelar</button>
-        <button type="submit" disabled={saving} className="btn btn-primary">
-          {saving ? 'Salvando...' : 'Confirmar Agendamento'}
-        </button>
-      </div>
-    </form>
+      </FormRow>
+    </FormCard>
   );
 }
 
 const styles = {
-  topHeader: {
-    display: 'flex',
-    flexDirection: 'column' as const,
-    alignItems: 'center',
-    textAlign: 'center' as const,
-    marginBottom: '1rem',
-    gap: '0.75rem',
-  },
   viewToggle: {
     display: 'inline-flex',
     padding: '3px',
@@ -613,35 +538,6 @@ const styles = {
     marginBottom: '1.25rem',
     flexWrap: 'wrap' as const,
     gap: '0.5rem',
-  },
-  formBox: {
-    marginBottom: '1.5rem',
-    background: '#FFFFFF',
-    border: '1.5px solid var(--color-primary-border)',
-  },
-  formBoxHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '1rem',
-  },
-  closeButton: {
-    background: 'none',
-    border: 'none',
-    color: 'var(--color-text-muted)',
-    cursor: 'pointer',
-    fontSize: '0.9rem',
-  },
-  formRow: {
-    display: 'flex',
-    gap: '0.75rem',
-    flexWrap: 'wrap' as const,
-  },
-  formActions: {
-    display: 'flex',
-    gap: '0.5rem',
-    justifyContent: 'flex-end',
-    marginTop: '1rem',
   },
   blocksSection: {
     background: 'var(--color-primary-subtle)',
@@ -735,19 +631,5 @@ const styles = {
   smallButton: {
     padding: '0.4rem 0.8rem',
     fontSize: '0.8rem',
-  },
-  loadingBox: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.6rem',
-    padding: '1.5rem',
-    justifyContent: 'center',
-  },
-  emptyBox: {
-    padding: '3rem 1.5rem',
-    textAlign: 'center' as const,
-    background: 'var(--color-surface)',
-    border: '1px dashed var(--color-border)',
-    borderRadius: 'var(--radius-md)',
   },
 };

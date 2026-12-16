@@ -1,11 +1,9 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { BrandHeader } from '../components/BrandHeader';
 import { authLayout } from '../styles/authLayout';
-import { errorMessage } from '../utils/errors';
 import { isValidOptionalPhone, PHONE_MESSAGE } from '../utils/phone';
-import { validateForm } from '../utils/formValidation';
+import { useFormSubmit } from '../utils/useFormSubmit';
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -16,43 +14,16 @@ export function SignupPage({ onGoToLogin }: { onGoToLogin: () => void }) {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    setError('');
-
-    const invalid = validateForm(e.currentTarget as HTMLFormElement);
-    if (invalid) {
-      setError(invalid);
-      return;
-    }
-
-    if (password.length < MIN_PASSWORD_LENGTH) {
-      setError(`A senha deve ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`);
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setError('As senhas digitadas não coincidem.');
-      return;
-    }
-
-    if (!isValidOptionalPhone(phone)) {
-      setError(PHONE_MESSAGE);
-      return;
-    }
-
-    setLoading(true);
-    try {
-      await signup({ name, email, phone: phone || undefined, password });
-    } catch (err) {
-      setError(errorMessage(err, 'Erro ao criar conta.'));
-    } finally {
-      setLoading(false);
-    }
-  }
+  const { saving, error, handleSubmit } = useFormSubmit({
+    validate: () => {
+      if (password.length < MIN_PASSWORD_LENGTH) return `A senha deve ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`;
+      if (password !== confirmPassword) return 'As senhas digitadas não coincidem.';
+      return isValidOptionalPhone(phone) ? null : PHONE_MESSAGE;
+    },
+    save: () => signup({ name, email, phone: phone || undefined, password }),
+    errorFallback: 'Erro ao criar conta.',
+  });
 
   return (
     <div style={authLayout.pageWrapper}>
@@ -128,11 +99,11 @@ export function SignupPage({ onGoToLogin }: { onGoToLogin: () => void }) {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={saving}
             className="btn btn-primary"
             style={{ width: '100%', marginTop: '0.4rem' }}
           >
-            {loading ? (
+            {saving ? (
               <>
                 <span className="spinner spinner-on-primary" />
                 <span>Criando conta...</span>

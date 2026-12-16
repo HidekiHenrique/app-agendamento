@@ -1,36 +1,19 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { BrandHeader } from '../components/BrandHeader';
 import { authLayout } from '../styles/authLayout';
-import { errorMessage } from '../utils/errors';
-import { validateForm } from '../utils/formValidation';
+import { useFormSubmit } from '../utils/useFormSubmit';
 
 /** Login único: quem é administradora é identificada pelo próprio e-mail. */
 export function LoginPage({ onGoToSignup }: { onGoToSignup: () => void }) {
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    setError('');
-    const invalid = validateForm(e.currentTarget as HTMLFormElement);
-    if (invalid) {
-      setError(invalid);
-      return;
-    }
-    setLoading(true);
-    try {
-      await login(email, password);
-    } catch (err) {
-      setError(errorMessage(err, 'Erro ao entrar.'));
-    } finally {
-      setLoading(false);
-    }
-  }
+  const { saving, error, handleSubmit } = useFormSubmit({
+    save: () => login(email, password),
+    errorFallback: 'Erro ao entrar.',
+  });
 
   return (
     <div style={authLayout.pageWrapper}>
@@ -66,8 +49,8 @@ export function LoginPage({ onGoToSignup }: { onGoToSignup: () => void }) {
 
           {error && <div className="alert-error">{error}</div>}
 
-          <button type="submit" disabled={loading} className="btn btn-primary" style={{ width: '100%', marginTop: '0.4rem' }}>
-            {loading ? (
+          <button type="submit" disabled={saving} className="btn btn-primary" style={{ width: '100%', marginTop: '0.4rem' }}>
+            {saving ? (
               <>
                 <span className="spinner spinner-on-primary" />
                 <span>Entrando...</span>

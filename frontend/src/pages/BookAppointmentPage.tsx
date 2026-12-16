@@ -4,6 +4,8 @@ import type { Treatment } from '../api/types';
 import { errorMessage } from '../utils/errors';
 import { formatCalendarDate, formatPrice, todayISO } from '../utils/format';
 import logoSvg from '../assets/logo.svg';
+import { PageHeader } from '../components/PageHeader';
+import { EmptyState, Loading } from '../components/ListStatus';
 
 /** Agendamento feito pela própria cliente. */
 export function BookAppointmentPage({ onBooked }: { onBooked: () => void }) {
@@ -110,12 +112,11 @@ export function BookAppointmentPage({ onBooked }: { onBooked: () => void }) {
 
   return (
     <div>
-      <div style={styles.pageHeader}>
-        <h2 style={{ fontSize: '1.35rem', fontWeight: 500, margin: 0 }}>Novo Agendamento</h2>
-        <p style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem', margin: '0.2rem 0 0' }}>
-          Escolha o procedimento e o melhor horário para seu atendimento
-        </p>
-      </div>
+      <PageHeader
+        title="Novo Agendamento"
+        subtitle="Escolha o procedimento e o melhor horário para seu atendimento"
+        align="left"
+      />
 
       {error && <div className="alert-error">{error}</div>}
 
@@ -127,10 +128,7 @@ export function BookAppointmentPage({ onBooked }: { onBooked: () => void }) {
         </div>
 
         {loadingTreatments ? (
-          <div style={styles.loadingBox}>
-            <span className="spinner" />
-            <span style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>Carregando procedimentos...</span>
-          </div>
+          <Loading label="Carregando procedimentos..." />
         ) : (
           <div style={styles.servicesGrid}>
             {treatments.map((treatment) => {
@@ -177,19 +175,10 @@ export function BookAppointmentPage({ onBooked }: { onBooked: () => void }) {
           <span style={styles.stepTitle}>Horários Disponíveis</span>
         </div>
 
-        {loadingSlots && (
-          <div style={styles.loadingBox}>
-            <span className="spinner" />
-            <span style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>Verificando horários livres...</span>
-          </div>
-        )}
+        {loadingSlots && <Loading label="Verificando horários livres..." />}
 
         {!loadingSlots && slots.length === 0 && (
-          <div style={styles.emptyBox}>
-            <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
-              Nenhum horário livre encontrado para este dia. Por favor, escolha outra data.
-            </p>
-          </div>
+          <EmptyState compact>Nenhum horário livre encontrado para este dia. Por favor, escolha outra data.</EmptyState>
         )}
 
         {!loadingSlots && slots.length > 0 && (
@@ -249,11 +238,6 @@ export function BookAppointmentPage({ onBooked }: { onBooked: () => void }) {
 }
 
 const styles = {
-  pageHeader: {
-    marginBottom: '1.5rem',
-    borderBottom: '1px solid var(--color-border-subtle)',
-    paddingBottom: '0.75rem',
-  },
   section: {
     marginBottom: '1.75rem',
   },
@@ -355,21 +339,6 @@ const styles = {
     fontFamily: 'var(--font-family)',
     boxShadow: selected ? 'var(--shadow-primary)' : 'none',
   }),
-  loadingBox: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.6rem',
-    padding: '1rem',
-    background: 'var(--color-surface)',
-    borderRadius: 'var(--radius-sm)',
-  },
-  emptyBox: {
-    padding: '1.25rem',
-    textAlign: 'center' as const,
-    background: 'var(--color-surface)',
-    borderRadius: 'var(--radius-sm)',
-    border: '1px dashed var(--color-border)',
-  },
   confirmContainer: {
     marginTop: '2rem',
     paddingTop: '1.25rem',

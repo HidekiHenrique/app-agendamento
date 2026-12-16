@@ -5,6 +5,7 @@ import { errorMessage } from '../utils/errors';
 import { capitalize, formatCalendarDate, formatPrice, formatTime, todayISO } from '../utils/format';
 import { CLOSED_WEEKDAYS, daysBetween, localDateOf, monthRange, weekday, weekRange, WEEKDAY_SHORT } from '../utils/period';
 import { STATUS_LABEL } from '../utils/status';
+import { Loading } from './ListStatus';
 import { WhatsAppButton } from './WhatsAppButton';
 
 /** Busca os agendamentos do período e agrupa por dia (fuso do salão). */
@@ -182,23 +183,7 @@ export function MonthView({ date, onOpenDay }: { date: string; onOpenDay: (day: 
   );
 }
 
-function Loading() {
-  return (
-    <div style={styles.loadingBox}>
-      <span className="spinner" />
-      <span style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>Carregando...</span>
-    </div>
-  );
-}
-
 const styles = {
-  loadingBox: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.6rem',
-    padding: '1rem',
-    justifyContent: 'center',
-  },
   weekList: {
     display: 'flex',
     flexDirection: 'column' as const,
