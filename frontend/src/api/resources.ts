@@ -81,11 +81,12 @@ export const appointmentsApi = {
   summary: (from: string, to: string) =>
     api.get<AppointmentSummary>(`/appointments/summary${query({ from, to })}`),
 
-  create: (data: { clientId: number; treatmentId: number; startsAt: string; notes?: string }) =>
+  create: (data: { clientId: number; treatmentId: number; startsAt: string; notes?: string; allowOverlap?: boolean }) =>
     api.post<Appointment>('/appointments', data),
 
-  updateStatus: (id: number, status: Exclude<AppointmentStatus, 'completed'>) =>
-    api.patch<Appointment>(`/appointments/${id}/status`, { status }),
+  /** allowOverlap: ao reativar, aceita sobrepor outros atendimentos (encaixe). */
+  updateStatus: (id: number, status: Exclude<AppointmentStatus, 'completed'>, allowOverlap?: boolean) =>
+    api.patch<Appointment>(`/appointments/${id}/status`, { status, allowOverlap }),
 
   /** Conclui o atendimento; se já estava concluído, corrige a forma de pagamento. */
   complete: (id: number, paymentMethod: PaymentMethod) =>

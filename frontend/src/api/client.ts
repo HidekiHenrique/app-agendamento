@@ -2,6 +2,16 @@ import { clearSession, getToken } from './session';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
+/** Erro devolvido pela API. `code` só vem nos erros que a tela trata à parte. */
+export class ApiError extends Error {
+  readonly code?: string;
+
+  constructor(message: string, code?: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
 /**
  * Wrapper simples em cima do fetch. Adiciona automaticamente o header
  * Authorization com o token JWT salvo, e trata erros de forma consistente.
@@ -35,7 +45,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     const message = Array.isArray(data?.message)
       ? data.message.join(', ')
       : data?.message || 'Erro inesperado.';
-    throw new Error(message);
+    throw new ApiError(message, data?.code);
   }
 
   return data as T;

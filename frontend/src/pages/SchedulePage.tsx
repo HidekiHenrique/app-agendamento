@@ -16,6 +16,8 @@ import { PageHeader } from '../components/PageHeader';
 import { EmptyState, Loading } from '../components/ListStatus';
 import { FormCard, FormRow } from '../components/FormCard';
 import { useFormSubmit } from '../utils/useFormSubmit';
+import { findOverlapping } from '../utils/overlap';
+import { useOverlapConfirm } from '../utils/useOverlapConfirm';
 
 type View = 'day' | 'week' | 'month';
 
@@ -140,6 +142,8 @@ function DaySchedule({ date }: { date: string }) {
   }
 
   const { confirm, notify } = useFeedback();
+  const confirmOverlap = useOverlapConfirm();
+  const overlapping = findOverlapping(appointments);
 
   /** Pede confirmação na janela do app; a janela executa a ação e mostra o erro, se houver. */
   async function confirmAction(options: ConfirmOptions, successMessage: string) {
@@ -200,19 +204,25 @@ function DaySchedule({ date }: { date: string }) {
       'Agendamento cancelado.',
     );
 
-  // O backend recusa se, enquanto estava cancelado, o horário foi ocupado.
-  const reactivate = (appointment: Appointment) =>
-    confirmAction(
-      {
-        title: 'Reativar agendamento',
-        message: `Reativar o horário de ${who(appointment)}? Ele volta para a agenda como Agendado.`,
-        confirmLabel: 'Reativar',
-        busyLabel: 'Reativando...',
-        action: () => appointmentsApi.updateStatus(appointment.id, 'scheduled'),
-        errorFallback: 'Erro ao reativar agendamento.',
-      },
-      'Agendamento reativado.',
-    );
+  // Se, enquanto estava cancelado, o horário foi ocupado, pergunta se é encaixe.
+  async function reactivate(appointment: Appointment) {
+    const confirmed = await confirm({
+      title: 'Reativar agendamento',
+      message: `Reativar o horário de ${who(appointment)}? Ele volta para a agenda como Agendado.`,
+      confirmLabel: 'Reativar',
+    });
+    if (!confirmed) return;
+    try {
+      const saved = await confirmOverlap((allowOverlap) =>
+        appointmentsApi.updateStatus(appointment.id, 'scheduled', allowOverlap),
+      );
+      if (!saved) return;
+      notify('Agendamento reativado.');
+      loadSchedule();
+    } catch (err) {
+      notify(errorMessage(err, 'Erro ao reativar agendamento.'), 'error');
+    }
+  }
 
   const removeTimeBlock = (block: TimeBlock) =>
     confirmAction(
@@ -322,6 +332,7 @@ function DaySchedule({ date }: { date: string }) {
               <div style={styles.infoColumn}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                   <h4 style={styles.clientName}>{appointment.client?.name || 'Cliente'}</h4>
+                  {overlapping.has(appointment.id) && <span className="badge badge-overlap">Encaixe</span>}
                   {appointment.client?.phone && (
                     <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
                       {formatPhone(appointment.client.phone)}
@@ -447,16 +458,20 @@ function NewAppointmentForm({
   const [client, setClient] = useState<Client | null>(null);
   const [treatmentId, setTreatmentId] = useState('');
   const [time, setTime] = useState('09:00');
+  const confirmOverlap = useOverlapConfirm();
 
   const { saving, error, handleSubmit } = useFormSubmit({
     validate: () => (client ? null : 'Busque e selecione a cliente.'),
     save: async () => {
-      await appointmentsApi.create({
-        clientId: client!.id,
-        treatmentId: Number(treatmentId),
-        startsAt: `${date}T${time}:00`,
-      });
-      onCreated();
+      const saved = await confirmOverlap((allowOverlap) =>
+        appointmentsApi.create({
+          clientId: client!.id,
+          treatmentId: Number(treatmentId),
+          startsAt: `${date}T${time}:00`,
+          allowOverlap,
+        }),
+      );
+      if (saved) onCreated();
     },
     errorFallback: 'Erro ao agendar horário.',
   });

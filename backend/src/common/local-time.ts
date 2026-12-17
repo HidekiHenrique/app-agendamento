@@ -84,6 +84,11 @@ export function localParts(instant: Date) {
   };
 }
 
+/** "14:30" no horário do salão. */
+export function formatLocalTime(instant: Date): string {
+  return new Date(instant.getTime() + OFFSET_MS).toISOString().slice(11, 16);
+}
+
 export function addMinutes(instant: Date, minutes: number): Date {
   return new Date(instant.getTime() + minutes * MINUTE_MS);
 }

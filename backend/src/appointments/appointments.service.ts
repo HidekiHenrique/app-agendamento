@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { PaymentMethod, Prisma, Treatment } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { PUBLIC_CLIENT_SELECT } from '../common/client-select';
-import { addMinutes, dayBounds, localInstant, localParts, overlaps, rangeBounds, toDate } from '../common/local-time';
+import { addMinutes, dayBounds, formatLocalTime, localInstant, localParts, overlaps, rangeBounds, toDate } from '../common/local-time';
 import { BUSINESS_HOURS, isClosedDay, outsideBusinessHoursReason } from './business-hours';
 import { CreateAppointmentDto, CreateOwnAppointmentDto } from './dto/create-appointment.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
@@ -30,6 +30,17 @@ const MAX_LOOKBACK_MIN = 24 * 60;
 const CALENDAR_MAX_DAYS = 42;
 const SUMMARY_MAX_DAYS = 366;
 const HISTORY_PAGE_SIZE = 30;
+
+/**
+ * O que fazer se o horário sobrepõe outro atendimento:
+ * - forbid: recusa, sem dizer de quem é (cliente);
+ * - ask: recusa com 409 e os detalhes, para a administradora decidir;
+ * - allow: aceita (encaixe confirmado pela administradora).
+ */
+type OverlapPolicy = 'forbid' | 'ask' | 'allow';
+
+/** Código no corpo do 409; o frontend usa para oferecer o encaixe. */
+const OVERLAP_ERROR_CODE = 'APPOINTMENT_OVERLAP';
 
 const endOf = (a: { startsAt: Date; durationMin: number }) => addMinutes(a.startsAt, a.durationMin);
 
@@ -162,7 +173,8 @@ export class AppointmentsService {
 
   /**
    * Criação pela administradora. Não aplica regra de expediente: a
-   * profissional pode encaixar fora do horário se quiser.
+   * profissional pode encaixar fora do horário se quiser. Com allowOverlap,
+   * também pode encaixar em cima de outro atendimento.
    */
   async createByAdmin(data: CreateAppointmentDto) {
     const [treatment, client] = await Promise.all([
@@ -176,7 +188,7 @@ export class AppointmentsService {
       throw new NotFoundException('Cliente não encontrado.');
     }
 
-    return this.book(data.clientId, treatment, toDate(data.startsAt), data.notes);
+    return this.book(data.clientId, treatment, toDate(data.startsAt), data.allowOverlap ? 'allow' : 'ask', data.notes);
   }
 
   /**
@@ -195,7 +207,7 @@ export class AppointmentsService {
       throw new BadRequestException(outsideReason);
     }
 
-    return this.book(clientId, treatment, startsAt, data.notes);
+    return this.book(clientId, treatment, startsAt, 'forbid', data.notes);
   }
 
   /**
@@ -221,7 +233,7 @@ export class AppointmentsService {
    * Atualização de status pela administradora (concluir, cancelar, reativar).
    * Concluir de novo um atendimento já concluído corrige a forma de pagamento.
    */
-  async updateStatus(id: number, { status, paymentMethod }: UpdateStatusDto) {
+  async updateStatus(id: number, { status, paymentMethod, allowOverlap }: UpdateStatusDto) {
     const appointment = await this.findOrFail(id);
 
     const reactivating = appointment.status === 'canceled' && status !== 'canceled';
@@ -231,7 +243,7 @@ export class AppointmentsService {
 
     // Enquanto estava cancelado, o horário pode ter sido ocupado por outra pessoa.
     return this.withScheduleLock(async (tx) => {
-      await this.assertNoConflict(tx, appointment.startsAt, endOf(appointment), id);
+      await this.assertNoConflict(tx, appointment.startsAt, endOf(appointment), allowOverlap ? 'allow' : 'ask', id);
       return this.setStatus(tx, id, status, paymentMethod);
     });
   }
@@ -284,9 +296,9 @@ export class AppointmentsService {
   }
 
   /** Checa conflito e cria o agendamento, tudo sob o lock da agenda. */
-  private book(clientId: number, treatment: Treatment, startsAt: Date, notes?: string) {
+  private book(clientId: number, treatment: Treatment, startsAt: Date, overlap: OverlapPolicy, notes?: string) {
     return this.withScheduleLock(async (tx) => {
-      await this.assertNoConflict(tx, startsAt, addMinutes(startsAt, treatment.durationMin));
+      await this.assertNoConflict(tx, startsAt, addMinutes(startsAt, treatment.durationMin), overlap);
       return tx.appointment.create({
         data: {
           clientId,
@@ -351,9 +363,10 @@ export class AppointmentsService {
   }
 
   /**
-   * Checa sobreposição com outros agendamentos e com bloqueios da agenda
+   * Checa sobreposição com bloqueios da agenda (sempre recusa) e com outros
+   * agendamentos (conforme a política).
    */
-  private async assertNoConflict(tx: Tx, startsAt: Date, endsAt: Date, ignoreId?: number) {
+  private async assertNoConflict(tx: Tx, startsAt: Date, endsAt: Date, overlap: OverlapPolicy, ignoreId?: number) {
     const block = await tx.timeBlock.findFirst({
       where: { startsAt: { lt: endsAt }, endsAt: { gt: startsAt } },
     });
@@ -364,16 +377,31 @@ export class AppointmentsService {
       );
     }
 
+    if (overlap === 'allow') return;
+
     const candidates = await tx.appointment.findMany({
       where: {
         status: { not: 'canceled' },
         id: ignoreId ? { not: ignoreId } : undefined,
         startsAt: { gte: addMinutes(startsAt, -MAX_LOOKBACK_MIN), lt: endsAt },
       },
+      include: { client: { select: { name: true } }, treatment: { select: { name: true } } },
+      orderBy: { startsAt: 'asc' },
     });
 
-    if (candidates.some((a) => overlaps(startsAt, endsAt, a.startsAt, endOf(a)))) {
+    const conflicts = candidates.filter((a) => overlaps(startsAt, endsAt, a.startsAt, endOf(a)));
+    if (conflicts.length === 0) return;
+
+    if (overlap === 'forbid') {
       throw new BadRequestException('Já existe um agendamento nesse horário. Escolha outro horário.');
     }
+    const details = conflicts.map(
+      (a) => `${a.client.name}, ${a.treatment.name} (${formatLocalTime(a.startsAt)} às ${formatLocalTime(endOf(a))})`,
+    );
+    throw new ConflictException({
+      statusCode: 409,
+      code: OVERLAP_ERROR_CODE,
+      message: `Esse horário sobrepõe: ${details.join('; ')}.`,
+    });
   }
 }

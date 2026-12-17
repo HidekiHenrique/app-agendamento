@@ -1,4 +1,4 @@
-import { IsDateString, IsInt, IsOptional, IsPositive, IsString, MaxLength } from 'class-validator';
+import { IsBoolean, IsDateString, IsInt, IsOptional, IsPositive, IsString, MaxLength } from 'class-validator';
 
 /** Agendamento feito pelo próprio cliente (o cliente vem do token). */
 export class CreateOwnAppointmentDto {
@@ -20,4 +20,9 @@ export class CreateAppointmentDto extends CreateOwnAppointmentDto {
   @IsInt()
   @IsPositive()
   clientId: number;
+
+  /** Encaixe: aceita sobrepor outros atendimentos (bloqueios continuam valendo). */
+  @IsOptional()
+  @IsBoolean()
+  allowOverlap?: boolean;
 }
