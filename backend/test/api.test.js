@@ -240,7 +240,7 @@ test('agendar: conflito, expediente, dias fechados e bloqueios', async () => {
   ctx.adminAppointmentId = byAdmin.body.id;
 
   // Mesmo horário e sobreposição parcial (atendimento de 60 min)
-  assert.equal((await admin('POST', '/appointments', { clientId: ctx.otherClientId, treatmentId: ctx.treatmentId, startsAt: at('10:00') })).status, 400);
+  assert.equal((await admin('POST', '/appointments', { clientId: ctx.otherClientId, treatmentId: ctx.treatmentId, startsAt: at('10:00') })).status, 409);
   assert.equal((await asClient('POST', '/appointments/me', { treatmentId: ctx.treatmentId, startsAt: at('10:30') })).status, 400);
 
   // Encostado no fim do anterior: pode
@@ -312,7 +312,7 @@ test('reativar agendamento cancelado checa conflito', async () => {
   });
   assert.equal(taken.status, 201);
 
-  assert.equal((await admin('PATCH', `/appointments/${ctx.ownAppointmentId}/status`, { status: 'scheduled' })).status, 400);
+  assert.equal((await admin('PATCH', `/appointments/${ctx.ownAppointmentId}/status`, { status: 'scheduled' })).status, 409);
   assert.equal((await admin('PATCH', '/appointments/999999999/status', { status: 'completed', paymentMethod: 'pix' })).status, 404);
 
   // Liberado o horário, a reativação passa (botão "Reativar" da agenda)
@@ -320,6 +320,37 @@ test('reativar agendamento cancelado checa conflito', async () => {
   const reactivated = await admin('PATCH', `/appointments/${ctx.ownAppointmentId}/status`, { status: 'scheduled' });
   assert.equal(reactivated.status, 200);
   assert.equal(reactivated.body.status, 'scheduled');
+});
+
+test('encaixe: só a administradora, e só confirmando', async () => {
+  const body = { treatmentId: ctx.treatmentId, startsAt: `${DAY}T10:30:00` };
+  const other = { ...body, clientId: ctx.otherClientId };
+
+  // Sem confirmar: 409 com os atendimentos sobrepostos (10:00 e 11:00)
+  const asked = await admin('POST', '/appointments', other);
+  assert.equal(asked.status, 409);
+  assert.equal(asked.body.code, 'APPOINTMENT_OVERLAP');
+  assert.match(asked.body.message, /10:00 às 11:00.*11:00 às 12:00/);
+
+  // A cliente não encaixa nem vê de quem é o horário
+  assert.equal((await asClient('POST', '/appointments/me', { ...body, allowOverlap: true })).status, 400);
+  const refused = await asClient('POST', '/appointments/me', body);
+  assert.equal(refused.status, 400);
+  assert.equal(refused.body.message.includes(PREFIX), false);
+
+  // Confirmando: passa; bloqueio da agenda continua valendo
+  const fitted = await admin('POST', '/appointments', { ...other, allowOverlap: true });
+  assert.equal(fitted.status, 201, JSON.stringify(fitted.body));
+  assert.equal((await admin('POST', '/appointments', { ...other, startsAt: `${DAY}T14:00:00`, allowOverlap: true })).status, 400);
+
+  // Reativar também pergunta antes de sobrepor
+  const path = `/appointments/${fitted.body.id}/status`;
+  assert.equal((await admin('PATCH', path, { status: 'canceled' })).status, 200);
+  assert.equal((await admin('PATCH', path, { status: 'scheduled' })).status, 409);
+  assert.equal((await admin('PATCH', path, { status: 'scheduled', allowOverlap: true })).status, 200);
+
+  // Não interfere nos testes seguintes
+  await prisma.appointment.delete({ where: { id: fitted.body.id } });
 });
 
 test('agenda, histórico e extrato da administradora', async () => {
@@ -372,7 +403,7 @@ test('reservas simultâneas no mesmo horário: só uma passa', async () => {
     ),
   );
   const statuses = attempts.map((a) => a.status).sort();
-  assert.deepEqual(statuses, [201, 400, 400, 400, 400, 400, 400, 400]);
+  assert.deepEqual(statuses, [201, 409, 409, 409, 409, 409, 409, 409]);
 });
 
 test('serviço desativado some da lista e não aceita agendamento', async () => {

@@ -250,6 +250,12 @@ p {
   border: 1px solid var(--badge-canceled-border);
 }
 
+.badge-overlap {
+  background-color: #FFFBEB;
+  color: #92400E;
+  border: 1px solid #FDE68A;
+}
+
 /* Alertas & Mensagens de Feedback */
 .alert-error {
   background-color: #FFF5F5;

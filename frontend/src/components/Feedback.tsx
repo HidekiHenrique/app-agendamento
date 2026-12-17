@@ -55,12 +55,12 @@ const FeedbackContext = createContext<FeedbackContextValue | null>(null);
 const NOTICE_DURATION_MS: Record<NoticeTone, number> = { success: 4000, error: 7000 };
 
 export function FeedbackProvider({ children }: { children: ReactNode }) {
-  const [dialog, setDialog] = useState<(ConfirmOptions & { resolve: (ok: boolean) => void }) | null>(null);
+  const [dialog, setDialog] = useState<(ConfirmOptions & { id: number; resolve: (ok: boolean) => void }) | null>(null);
   const [notices, setNotices] = useState<Notice[]>([]);
   const nextId = useRef(0);
 
   const confirm = useCallback(
-    (options: ConfirmOptions) => new Promise<boolean>((resolve) => setDialog({ ...options, resolve })),
+    (options: ConfirmOptions) => new Promise<boolean>((resolve) => setDialog({ ...options, id: ++nextId.current, resolve })),
     [],
   );
 
@@ -80,7 +80,9 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
       {children}
 
       {dialog && (
+        // key: uma janela aberta logo após outra começa do zero
         <ConfirmDialog
+          key={dialog.id}
           options={dialog}
           onClose={(ok) => {
             dialog.resolve(ok);
