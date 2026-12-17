@@ -1,6 +1,6 @@
 # Pendências e histórico do projeto
 
-Última atualização: 16/12/2026. Integrado na `main` até o PR #10. App publicado na Vercel; testes da API rodados contra a produção em 11/12, todos passando.
+Última atualização: 17/12/2026. Integrado na `main` até o PR #12. App publicado na Vercel; testes da API rodados contra a produção em 11/12, todos passando.
 
 ---
 
@@ -21,10 +21,12 @@ No ar desde 10/12/2026:
 
 **Antes de liberar o app para clientes (obrigatório):**
 
+Ordem combinada em 16/12/2026: (1) trocar o `JWT_SECRET`, (2) completar os serviços, (3) plano Pro da Vercel, (4) refazer o atalho no iPhone da admin (detalhes na seção 3).
+
 - [ ] **Trocar o `JWT_SECRET` da produção.** Por enquanto é o mesmo do `.env` local (decisão de 10/12/2026). Quem tem o segredo cria token de admin. Gerar com `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`, editar no painel da API e fazer Redeploy; a troca só desloga todo mundo.
 - [x] **Banco zerado em 10/12/2026:** todas as tabelas limpas (dados de teste e 3 contas de clientes criadas pelo site) e IDs reiniciados.
 - [x] **Clientes importadas dos contatos do iPhone da admin** (775 com nome e telefone, em 10/12/2026). A agenda tem contatos que não são clientes (contador, consultório etc.); a admin apaga pela tela de clientes.
-- [ ] **Cadastrar os serviços reais** pelo painel da admin (a tabela de serviços está vazia).
+- [x] **Serviços reais cadastrados** pela admin (17/12/2026). Ela já usa o app de verdade: agendou as clientes do dia 17/12.
 - [ ] **Plano da Vercel:** o Hobby (gratuito) é só para uso não comercial; para uso real do salão, o Pro.
 - [ ] **Se mudar o endereço do site** (domínio próprio, por exemplo), atualizar `CORS_ORIGINS` na API e `VITE_API_URL` se a API mudar, e fazer Redeploy.
 - [ ] **Migrations não rodam no deploy:** ao mudar o banco, aplicar `npx prisma migrate deploy` antes de publicar.
@@ -40,7 +42,7 @@ No ar desde 10/12/2026:
 ### 3. Melhorias
 
 - [x] **Ícone para a Tela de Início do iPhone** (11/12/2026). Logo sobre fundo branco em `frontend/public/` (`apple-touch-icon.png` 180×180 e ícones 192/512 para Android), `manifest.webmanifest` com nome "Selma Sanches" e abertura em tela cheia. Gerados do `src/assets/logo.svg` com `rsvg-convert` + `magick`; se o logo mudar, gerar de novo.
-  - [ ] **Depois do deploy, a admin remove o atalho antigo e adiciona de novo** (Safari → Compartilhar → Adicionar à Tela de Início). Em tela cheia, o app tem armazenamento separado do Safari: ela precisa fazer login uma vez dentro do atalho.
+  - [x] **Atalho refeito no iPhone da admin** (confirmado em 17/12/2026). Passo a passo: remover o atalho antigo e adicionar de novo (Safari → Compartilhar → Adicionar à Tela de Início). Em tela cheia, o app tem armazenamento separado do Safari: ela precisa fazer login uma vez dentro do atalho.
 - [x] **NestJS atualizado para 11.2.12** (11/12/2026), com Express 5, `@nestjs/jwt` 11 e `@nestjs/passport` 11. As 4 vulnerabilidades sumiram (`npm audit --omit=dev`: 0). Os `overrides` do Express 4 foram removidos: o Express 5 já traz `body-parser`, `multer` e `qs` corrigidos.
   - [x] **Em produção desde 11/12/2026** (PR #8): os 14 testes da API passaram contra a API publicada.
   - [ ] **NestJS 12 fica para depois:** só em ESM (`"type": "module"`), e o app é CommonJS. Não traz ganho de segurança para este app.
@@ -51,10 +53,14 @@ No ar desde 10/12/2026:
 - [ ] **Token em cookie httpOnly** em vez de `localStorage`: mais protegido contra XSS, mas exige proteção CSRF.
 - [x] **Reativar agendamento cancelado pela tela** (11/12/2026): botão "Reativar" na agenda do dia; se o horário foi ocupado enquanto estava cancelado, a mensagem do backend aparece.
 - [x] **Nada com a cara padrão do navegador** (11/12/2026): confirmações numa janela do app (`components/Feedback.tsx`, `useFeedback().confirm`), avisos rápidos de sucesso/erro (`notify`) no lugar de `alert()`, validação dos formulários com mensagens do app (`utils/formValidation.ts` + `noValidate`), sem dicas flutuantes (`title`). As roletas de data/hora/lista continuam as do sistema (melhores no iPhone), mas a caixa segue o visual do app.
+- [x] **Blocos repetidos das telas unificados** (16/12/2026, PR #11): `PageHeader`, `ListStatus` (carregando e lista vazia), `FormCard` e `useFormSubmit`. Removidos 4 arquivos sem uso. A edição de serviço passou a validar os campos.
+- [x] **Horários de outra data ao agendar** (16/12/2026, PR #12): ao trocar de data ou serviço rápido, a resposta atrasada do pedido anterior substituía os horários. Agora é descartada.
+- [ ] **Dividir a `SchedulePage.tsx`** (635 linhas) e unificar o seletor em pílulas e as setas de período, repetidos na Agenda e no Extrato.
 - [ ] **Histórico do git:** o ID do projeto Supabase antigo está no commit `c366638` (repositório público). O projeto foi apagado, então o ID não aponta para mais nada; não é preciso reescrever o histórico.
 
 ### 4. Funcionalidades novas
 
+- [ ] **Encaixe de clientes** (17/12/2026, branch `feat/encaixe`, falta publicar). Se o horário sobrepõe outro atendimento, a admin vê qual é e confirma em "Encaixar"; vale também ao reativar. Na agenda do dia, o encaixe ganha uma etiqueta. Clientes continuam sem poder sobrepor, e bloqueios valem para todos. Não muda o banco. Os 15 testes passaram num Postgres temporário em Docker, sem tocar no Supabase.
 - [x] **Forma de pagamento ao concluir** (pedido em 11/12/2026, implementado em 16/12/2026 no branch `feat/forma-de-pagamento`). "Concluir" abre a janela do app com Pix, cartão de crédito, cartão de débito e dinheiro; a escolha é obrigatória. Na agenda do dia, "Alterar pagamento" corrige depois. O extrato mostra o total por forma; os concluídos antes disso aparecem como "Não informado".
   - [x] Migration `20261216120000_payment_method` aplicada na produção em 16/12/2026.
   - [x] `npm test` contra o Supabase em 16/12/2026: 14 testes passando; contadores de ID realinhados.
