@@ -48,3 +48,8 @@ export function capitalize(text: string): string {
 export function formatPrice(value: string | number): string {
   return priceFormat.format(Number(value));
 }
+
+/** "R$ 150": sem os centavos quando são zero, para espaços pequenos. */
+export function formatPriceShort(value: string | number): string {
+  return formatPrice(value).replace(/,00$/, '');
+}

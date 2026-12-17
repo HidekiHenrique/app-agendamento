@@ -15,11 +15,13 @@ export function ClientPicker({
   selected,
   onSelect,
   autoFocus = true,
+  centered = false,
 }: {
   selected: Client | null;
   onSelect: (client: Client | null) => void;
   /** No formulário de agendamento o foco já vai para a busca. */
   autoFocus?: boolean;
+  centered?: boolean;
 }) {
   const [search, setSearch] = useState('');
   const [results, setResults] = useState<Client[]>([]);
@@ -56,7 +58,7 @@ export function ClientPicker({
 
   if (selected) {
     return (
-      <div style={styles.selectedBox}>
+      <div style={{ ...styles.selectedBox, ...(centered ? { justifyContent: 'center' } : {}) }}>
         <div>
           <strong>{selected.name}</strong>
           {selected.phone && (
@@ -85,6 +87,7 @@ export function ClientPicker({
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         className="input-field"
+        style={centered ? { textAlign: 'center' } : undefined}
         autoComplete="off"
         autoFocus={autoFocus}
       />
@@ -138,6 +141,7 @@ const styles = {
     border: 'none',
     color: 'var(--color-primary)',
     cursor: 'pointer',
+    fontFamily: 'var(--font-family)',
     fontSize: '0.8rem',
     fontWeight: 600,
     textDecoration: 'underline',

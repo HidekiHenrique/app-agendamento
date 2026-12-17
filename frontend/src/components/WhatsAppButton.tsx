@@ -2,11 +2,12 @@ import type { Appointment } from '../api/types';
 import { confirmationMessage, whatsappLink } from '../utils/phone';
 import { useFeedback } from './Feedback';
 
-/** Abre o WhatsApp da cliente com a mensagem de confirmação já escrita. */
-export function WhatsAppButton({ appointment }: { appointment: Appointment }) {
+/** Abre o WhatsApp da cliente com a mensagem de confirmação já escrita. `large`: na altura dos botões. */
+export function WhatsAppButton({ appointment, large = false }: { appointment: Appointment; large?: boolean }) {
   const name = appointment.client?.name ?? '';
   const link = whatsappLink(appointment.client?.phone, confirmationMessage(name, appointment.startsAt));
   const { notify } = useFeedback();
+  const shape = { ...styles.whatsappButton, ...(large ? styles.large : {}) };
 
   // Sem telefone válido: o toque explica o motivo (dica flutuante não aparece no celular).
   if (!link) {
@@ -15,7 +16,7 @@ export function WhatsAppButton({ appointment }: { appointment: Appointment }) {
         type="button"
         onClick={() => notify(`${name || 'A cliente'} está sem telefone válido: corrija na aba Clientes.`, 'error')}
         aria-label="WhatsApp indisponível: cliente sem telefone válido"
-        style={{ ...styles.whatsappButton, ...styles.whatsappDisabled }}
+        style={{ ...shape, ...styles.whatsappDisabled }}
       >
         <WhatsAppIcon />
       </button>
@@ -28,7 +29,7 @@ export function WhatsAppButton({ appointment }: { appointment: Appointment }) {
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`Confirmar horário de ${name} pelo WhatsApp`}
-      style={styles.whatsappButton}
+      style={shape}
     >
       <WhatsAppIcon />
     </a>
@@ -66,6 +67,12 @@ const styles = {
     background: '#25D366',
     color: '#FFFFFF',
     textDecoration: 'none',
+  },
+  large: {
+    width: '48px',
+    height: '44px',
+    borderRadius: 'var(--radius-sm)',
+    flex: 'none',
   },
   whatsappDisabled: {
     background: 'var(--color-border)',

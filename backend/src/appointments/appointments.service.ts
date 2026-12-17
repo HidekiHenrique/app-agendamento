@@ -56,7 +56,7 @@ export class AppointmentsService {
     return this.prisma.appointment.findMany({
       where: { startsAt: { gte: start, lte: end } },
       include: APPOINTMENT_INCLUDE,
-      orderBy: { startsAt: 'asc' },
+      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
     });
   }
 
@@ -68,7 +68,7 @@ export class AppointmentsService {
     return this.prisma.appointment.findMany({
       where: { startsAt: { gte: start, lte: end } },
       include: APPOINTMENT_INCLUDE,
-      orderBy: { startsAt: 'asc' },
+      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
     });
   }
 
