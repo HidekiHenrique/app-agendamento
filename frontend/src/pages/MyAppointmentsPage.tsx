@@ -148,7 +148,7 @@ export function MyAppointmentsPage({ onNewAppointment }: { onNewAppointment: () 
                     </p>
                   </div>
                   <div>
-                    <span className={`badge badge-${appointment.status}`}>
+                    <span className={`badge badge-${appointment.status === 'scheduled' ? 'completed' : appointment.status}`}>
                       {/* No histórico, "agendado" significa que o horário já passou */}
                       {appointment.status === 'scheduled' ? 'Realizado' : STATUS_LABEL[appointment.status]}
                     </span>

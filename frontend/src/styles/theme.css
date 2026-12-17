@@ -29,17 +29,22 @@
   --color-border-focus: #C00000;
 
   /* Badges de Status (Suaves e Harmoniosas) */
-  --badge-scheduled-bg: #F0FDF4;
-  --badge-scheduled-text: #166534;
-  --badge-scheduled-border: #DCFCE7;
+  --badge-scheduled-bg: #FDF2F2;
+  --badge-scheduled-text: #8B0000;
+  --badge-scheduled-border: #F3CFCF;
 
-  --badge-completed-bg: #FDF2F2;
-  --badge-completed-text: #8B0000;
-  --badge-completed-border: #F9DADA;
+  --badge-completed-bg: #F0FDF4;
+  --badge-completed-text: #166534;
+  --badge-completed-border: #BBE5C8;
 
   --badge-canceled-bg: #F4F4F5;
-  --badge-canceled-text: #71717A;
+  --badge-canceled-text: #6B6B74;
   --badge-canceled-border: #E4E4E7;
+
+  /* Encaixe: agendado que sobrepõe outro atendimento */
+  --badge-overlap-bg: #EAF4FF;
+  --badge-overlap-text: #1D4F8C;
+  --badge-overlap-border: #8DBDEB;
 
   /* Tipografia */
   --font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -211,6 +216,83 @@ p {
   box-shadow: 0 0 0 3px rgba(192, 0, 0, 0.08);
 }
 
+/* Título da agenda com o campo de data invisível por cima (pages/SchedulePage.tsx) */
+.date-title {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-radius: var(--radius-sm);
+}
+
+.date-title input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.date-title:focus-within {
+  background: var(--color-surface);
+}
+
+/* Opções em botões: serviço e horário (components/NewAppointmentForm.tsx) */
+.chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.chip-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.4rem;
+}
+
+.chip-grid .chip {
+  line-height: 1.3;
+  padding: 0.4rem 0.5rem;
+}
+
+.chip {
+  min-height: 44px;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid #D4D4D4;
+  border-radius: var(--radius-md);
+  background: #FFFFFF;
+  color: var(--color-text-main);
+  font-family: var(--font-family);
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.chip-time {
+  width: 62px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.chip-overlap {
+  border: 1px dashed var(--badge-overlap-border);
+  background: var(--badge-overlap-bg);
+  color: var(--badge-overlap-text);
+}
+
+.chip[aria-pressed='true'] {
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary);
+  color: #FFFFFF;
+}
+
 /* Cards */
 .card {
   background: var(--color-card-bg);
@@ -248,12 +330,6 @@ p {
   background-color: var(--badge-canceled-bg);
   color: var(--badge-canceled-text);
   border: 1px solid var(--badge-canceled-border);
-}
-
-.badge-overlap {
-  background-color: #FFFBEB;
-  color: #92400E;
-  border: 1px solid #FDE68A;
 }
 
 /* Alertas & Mensagens de Feedback */

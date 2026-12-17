@@ -1,6 +1,6 @@
 # Pendências e histórico do projeto
 
-Última atualização: 17/12/2026. Integrado na `main` até o PR #12. App publicado na Vercel; testes da API rodados contra a produção em 11/12, todos passando.
+Última atualização: 17/12/2026. Integrado na `main` até o PR #13. App publicado na Vercel; testes da API rodados contra a produção em 11/12, todos passando.
 
 ---
 
@@ -55,12 +55,14 @@ Ordem combinada em 16/12/2026: (1) trocar o `JWT_SECRET`, (2) completar os servi
 - [x] **Nada com a cara padrão do navegador** (11/12/2026): confirmações numa janela do app (`components/Feedback.tsx`, `useFeedback().confirm`), avisos rápidos de sucesso/erro (`notify`) no lugar de `alert()`, validação dos formulários com mensagens do app (`utils/formValidation.ts` + `noValidate`), sem dicas flutuantes (`title`). As roletas de data/hora/lista continuam as do sistema (melhores no iPhone), mas a caixa segue o visual do app.
 - [x] **Blocos repetidos das telas unificados** (16/12/2026, PR #11): `PageHeader`, `ListStatus` (carregando e lista vazia), `FormCard` e `useFormSubmit`. Removidos 4 arquivos sem uso. A edição de serviço passou a validar os campos.
 - [x] **Horários de outra data ao agendar** (16/12/2026, PR #12): ao trocar de data ou serviço rápido, a resposta atrasada do pedido anterior substituía os horários. Agora é descartada.
-- [ ] **Dividir a `SchedulePage.tsx`** (635 linhas) e unificar o seletor em pílulas e as setas de período, repetidos na Agenda e no Extrato.
+- [x] **`SchedulePage.tsx` dividida** (17/12/2026, branch `feat/agenda-visual`) em `DayView`, `DayTimeline`, `WeekView`, `MonthView` e os formulários.
+- [ ] **Unificar o seletor em pílulas e as setas de período**, repetidos na Agenda e no Extrato.
 - [ ] **Histórico do git:** o ID do projeto Supabase antigo está no commit `c366638` (repositório público). O projeto foi apagado, então o ID não aponta para mais nada; não é preciso reescrever o histórico.
 
 ### 4. Funcionalidades novas
 
-- [ ] **Encaixe de clientes** (17/12/2026, branch `feat/encaixe`, falta publicar). Se o horário sobrepõe outro atendimento, a admin vê qual é e confirma em "Encaixar"; vale também ao reativar. Na agenda do dia, o encaixe ganha uma etiqueta. Clientes continuam sem poder sobrepor, e bloqueios valem para todos. Não muda o banco. Os 15 testes passaram num Postgres temporário em Docker, sem tocar no Supabase.
+- [ ] **Novo visual da agenda** (17/12/2026, branch `feat/agenda-visual`, falta publicar). Dia em linha do tempo proporcional à duração, com o encaixe dentro do bloco que ele sobrepõe; semana em grade com resumo por dia; novo atendimento com cliente, serviço e horário por toque, das 8h às 21h para a admin (clientes seguem até 18h). O mês não mudou. Cores no app todo: agendado rosado, concluído verde, encaixe azul, cancelado cinza. As contas ficam em `frontend/src/utils/timeline.ts`. Não muda o banco.
+- [x] **Encaixe de clientes** (17/12/2026, PR #13). Se o horário sobrepõe outro atendimento, a admin vê qual é e confirma em "Encaixar"; vale também ao reativar. Na agenda do dia, o encaixe ganha uma etiqueta. Clientes continuam sem poder sobrepor, e bloqueios valem para todos. Não muda o banco. Os 15 testes passaram num Postgres temporário em Docker, sem tocar no Supabase.
 - [x] **Forma de pagamento ao concluir** (pedido em 11/12/2026, implementado em 16/12/2026 no branch `feat/forma-de-pagamento`). "Concluir" abre a janela do app com Pix, cartão de crédito, cartão de débito e dinheiro; a escolha é obrigatória. Na agenda do dia, "Alterar pagamento" corrige depois. O extrato mostra o total por forma; os concluídos antes disso aparecem como "Não informado".
   - [x] Migration `20261216120000_payment_method` aplicada na produção em 16/12/2026.
   - [x] `npm test` contra o Supabase em 16/12/2026: 14 testes passando; contadores de ID realinhados.

@@ -230,7 +230,7 @@ function ClientItem({ client, onUpdated }: { client: Client; onUpdated: () => vo
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
             <h4 style={styles.clientName}>{client.name}</h4>
             {client.hasLogin ? (
-              <span className="badge badge-scheduled" style={{ fontSize: '0.7rem' }}>
+              <span className="badge badge-completed" style={{ fontSize: '0.7rem' }}>
                 ✓ Login Ativo
               </span>
             ) : (
